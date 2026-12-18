@@ -25,7 +25,7 @@
       </div>
       <div class="menu-grid">
         <button class="menu-card active" id="open-workshop"><span class="card-number">01 / ПРАКТИКА</span><b>3D-тренажёр</b><small>Исследуй реакторный цех и изучай оборудование</small><span class="card-action">ОТКРЫТЬ ЦЕХ ↗</span></button>
-        <div class="menu-card locked"><span class="card-number">02 / ЗНАНИЯ</span><b>Теория</b><small>Учебник по оборудованию, материалам и безопасности</small><span class="card-action">В РАЗРАБОТКЕ</span></div>
+        <button class="menu-card active" id="open-theory"><span class="card-number">02 / ЗНАНИЯ</span><b>Теория</b><small>Учебник по оборудованию, материалам и безопасности</small><span class="card-action">ОТКРЫТЬ УЧЕБНИК ↗</span></button>
         <div class="menu-card locked"><span class="card-number">03 / ПРОВЕРКА</span><b>Тестирование</b><small>Вопросы, уровни и проверка знаний</small><span class="card-action">В РАЗРАБОТКЕ</span></div>
         <div class="menu-card locked"><span class="card-number">04 / ИГРА</span><b>Испытание</b><small>Игровые задания и тренировка внимательности</small><span class="card-action">В РАЗРАБОТКЕ</span></div>
         <div class="menu-card locked"><span class="card-number">05 / РЕЗУЛЬТАТЫ</span><b>Статистика</b><small>История занятий и личный прогресс</small><span class="card-action">В РАЗРАБОТКЕ</span></div>
@@ -33,6 +33,11 @@
       <div class="menu-footer"><span>УЧЕБНАЯ СРЕДА · НЕ ПОДКЛЮЧЕНА К РЕАЛЬНОМУ ОБОРУДОВАНИЮ</span><span>ULTRADECOR · TRAINING CONCEPT</span></div>
     </section>
 
+    <section id="theory-screen" class="theory-screen" style="display:none">
+      <div class="theory-heading"><div><small class="eyebrow">БАЗОВЫЙ КУРС · УЧЕБНЫЙ МОДУЛЬ</small><h1>Теория <em>производства</em></h1><p>Изучай темы по порядку. Прогресс сохраняется на этом устройстве.</p></div><div id="theory-progress" class="theory-progress">0 из 5 тем изучено</div></div>
+      <div class="theory-layout"><nav id="theory-nav" class="theory-nav" aria-label="Темы учебника"></nav><article id="theory-content" class="theory-content"></article></div>
+      <div class="theory-disclaimer">ВАЖНО: учебный материал общего характера. Он не заменяет инструкции предприятия, технологические карты, паспорт безопасности вещества (SDS), допуск к работам и обучение у ответственного специалиста.</div>
+    </section>
     <section id="welcome" class="glass welcome" style="display:none">
       <small class="eyebrow">ОБУЧАЮЩИЙ 3D-СИМУЛЯТОР · ЗОНА 01</small>
       <h1>Реакторный<br><em>цех</em></h1>
