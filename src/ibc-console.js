@@ -40,7 +40,32 @@ export function createIbcConsole() {
   .ic-progress{height:5px;background:#405058;margin-top:8px;overflow:hidden}.ic-progress i{display:block;height:100%;width:0;background:#d7a45e;transition:width .1s}
   .ic-message{font:10px 'IBM Plex Mono',monospace;color:#e9c991;min-height:16px;margin-top:7px}
   .ic-foot{padding:9px 18px;background:#142128;color:#819398;font:9px 'IBM Plex Mono',monospace}
-  @media(max-width:900px){#ibc-console{inset:1vh 1vw}.ic-main{grid-template-columns:1fr}.ic-right{grid-template-rows:auto auto auto}.ic-card{padding:10px}#ic-grid{gap:3px}.ic-tile span{font-size:7px}.ic-tile small{font-size:6px}.ic-head h2{font-size:15px}.ic-hud{gap:10px;padding:8px 12px}}
+  @media(max-width:900px){
+    #ibc-console{inset:0;max-height:100dvh;border:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
+    .ic-head{position:sticky;top:0;z-index:5;padding:9px 10px;gap:8px}
+    .ic-kicker{font-size:8px;letter-spacing:.7px}
+    .ic-head h2{font-size:13px;line-height:1.2}
+    .ic-head button{padding:8px 9px;font-size:10px}
+    .ic-hud{position:sticky;top:57px;z-index:4;gap:7px 12px;padding:7px 10px;font-size:9px}
+    .ic-main{display:flex;flex-direction:column;gap:9px;padding:9px;min-height:auto;overflow:visible}
+    .ic-right{display:contents}
+    .ic-right>.ic-card:first-child{order:-1}
+    .ic-card{padding:9px}
+    .ic-card h3{font-size:12px;margin-bottom:8px}
+    .ic-props{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+    .ic-prop{padding:7px}
+    .ic-prop small{font-size:9px}
+    .ic-prop b{font-size:11px;overflow-wrap:anywhere}
+    #ic-grid{gap:3px}
+    .ic-tile span{font-size:7px}
+    .ic-tile small{font-size:6px}
+    #ic-tanks{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible}
+    .ic-tank{min-height:48px;font-size:10px}
+    .ic-actions{display:grid;grid-template-columns:1fr;gap:7px}
+    .ic-actions button{min-height:42px}
+    .ic-foot{display:none}
+  }
+  @media(max-width:380px){.ic-head{align-items:flex-start}.ic-head>div:last-child{display:grid;grid-template-columns:1fr 1fr}.ic-head button{padding:7px 6px;font-size:9px}.ic-hud{font-size:8px;gap:6px 9px}}
   `;
   document.head.append(style);
   const root = document.createElement('section');
