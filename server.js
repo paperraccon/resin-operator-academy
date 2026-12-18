@@ -29,7 +29,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const requested = path.resolve(root, `.\u0024{pathname.replace(/^\\/+/, '')}`);
+  const requested = path.resolve(root, `.${pathname}`);
   if (!requested.startsWith(root + path.sep) && requested !== path.join(root, 'index.html')) {
     res.writeHead(403).end('Forbidden');
     return;
