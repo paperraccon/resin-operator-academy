@@ -3,7 +3,7 @@ import './style.css';
 import { initTheory } from './theory.js';
 import './mission.js';
 import { createPlant } from './plant.js';
-import { createIbcSorting } from './ibc-sort.js';
+import { createIbcConsole } from './ibc-console.js';
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
@@ -91,16 +91,58 @@ for(let i=0;i<4;i++){const x=17+i*1.25;box(scene,'control cabinet',[.85,1.9,.58]
 const cabinetHit=box(scene,'cabinet target',[5,2.7,1.4],[19,1.35,8],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);register(cabinetHit,{title:'Шкаф местного управления',type:'ЭЛЕКТРОТЕХНИЧЕСКОЕ ОБОРУДОВАНИЕ',id:'MCC-01',description:'Группа шкафов с условными индикаторами. Модель служит для визуального знакомства с локальным оборудованием и не связана с реальной системой управления.'});
 createPlant(scene,THREE,M,{box,cyl,pipe,plate});
 
+// Wall-mounted IBC control terminal: the full sorting workflow runs on its 2D screen.
+{
+ const terminal=new THREE.Group();terminal.position.set(18,0,5.8);scene.add(terminal);
+ box(terminal,'IBC terminal pedestal',[1.15,1.15,.82],[0,.58,0],M.dark);
+ box(terminal,'IBC terminal housing',[1.45,1.02,.22],[0,1.62,-.12],M.steel);
+ const c=document.createElement('canvas');c.width=512;c.height=320;const x=c.getContext('2d');x.fillStyle='#102027';x.fillRect(0,0,512,320);x.fillStyle='#d6a35e';x.fillRect(18,18,476,5);x.fillStyle='#e9eeee';x.font='bold 42px Arial';x.fillText('IBC CONTROL',34,105);x.font='24px Arial';x.fillStyle='#a9b8ba';x.fillText('УЧЕБНЫЙ ПОСТ СОРТИРОВКИ',34,155);x.fillStyle='#d6a35e';x.fillRect(34,190,220,48);x.fillStyle='#172128';x.font='bold 22px Arial';x.fillText('ОТКРЫТЬ',68,222);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const screen=new THREE.Mesh(new THREE.PlaneGeometry(1.28,.8),new THREE.MeshBasicMaterial({map:tex}));screen.position.set(0,1.66,.002);terminal.add(screen);
+ const hit=box(terminal,'IBC console interaction',[1.8,2.5,1.4],[0,1.25,0],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);
+ register(hit,{title:'Пульт сортировки IBC',type:'УЧЕБНЫЙ ЭКРАН УПРАВЛЕНИЯ',id:'IBC-CONSOLE',action:'ibc-console',description:'Открой единый 2D-экран: схема контейнеров, анализ свойств, выбор приёмника и учебная перекачка насосом.'});
+}
+
+
 document.querySelector('#count').textContent=inspectables.length;
 const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0),keys={};
 let yaw=0,pitch=0,locked=false,selected=null;
-const ibcSorting=createIbcSorting(scene,THREE,camera,{box,cyl,pipe});
+const ibcConsole=createIbcConsole();
+const companions=[];
+function makeCompanion(name,shirtColor,trouserColor,hairColor,isFemale=false){
+ const g=new THREE.Group();scene.add(g);
+ const shirt=material(shirtColor,.05,.82),trousers=material(trouserColor,.02,.9),skin=material(0xd0a17f,0,.9),hair=material(hairColor,0,.95),boots=material(0x20272a,.08,.8);
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.48,.68,.27),shirt);torso.position.y=1.12;torso.castShadow=true;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.22,14,12),skin);head.position.y=1.72;head.castShadow=true;g.add(head);
+ const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.225,14,8,0,Math.PI*2,0,Math.PI*.56),hair);hairCap.position.y=1.78;g.add(hairCap);
+ if(isFemale){const backHair=new THREE.Mesh(new THREE.BoxGeometry(.34,.48,.12),hair);backHair.position.set(0,1.52,-.13);g.add(backHair)}
+ const legs=[],arms=[];
+ for(const side of [-1,1]){
+  const leg=new THREE.Group();leg.position.set(side*.14,.82,0);g.add(leg);const thigh=new THREE.Mesh(new THREE.BoxGeometry(.17,.48,.19),trousers);thigh.position.y=-.22;leg.add(thigh);const boot=new THREE.Mesh(new THREE.BoxGeometry(.19,.13,.29),boots);boot.position.set(0,-.48,.045);leg.add(boot);legs.push(leg);
+  const arm=new THREE.Group();arm.position.set(side*.3,1.35,0);g.add(arm);const sleeve=new THREE.Mesh(new THREE.BoxGeometry(.14,.48,.16),shirt);sleeve.position.y=-.22;arm.add(sleeve);const hand=new THREE.Mesh(new THREE.SphereGeometry(.075,8,8),skin);hand.position.y=-.47;arm.add(hand);arms.push(arm);
+ }
+ const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=96;const ctx=labelCanvas.getContext('2d');ctx.fillStyle='#101a20';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#d5a45e';ctx.lineWidth=4;ctx.strokeRect(2,2,508,92);ctx.fillStyle='#f0eee7';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,256,50);const tex=new THREE.CanvasTexture(labelCanvas);tex.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.scale.set(1.7,.32,1);sprite.position.y=2.12;g.add(sprite);
+ companions.push({group:g,legs,arms,phase:Math.random()*6.28});return g;
+}
+makeCompanion('НИКОЛАЙ МАНЧУК',0x4c7180,0x35444a,0x40342b,false);
+makeCompanion('АНДРЕЙ КУРАНТ',0x777e58,0x3e4544,0x302a25,false);
+makeCompanion('ЛЕРА МАНЧУК',0x9a5964,0x343b4b,0x4a3027,true);
+function updateCompanions(dt){
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ const slots=[[-1.15,2.0],[1.15,2.35],[0,3.55]];
+ for(let i=0;i<companions.length;i++){
+  const c=companions[i],off=slots[i];c.group.visible=workshopActive;if(!workshopActive)continue;
+  const target=camera.position.clone().addScaledVector(forward,-off[1]).addScaledVector(right,off[0]);target.y=0;
+  const dx=target.x-c.group.position.x,dz=target.z-c.group.position.z,dist=Math.hypot(dx,dz);const blend=Math.min(1,dt*(dist>5?5:3.2));c.group.position.x+=dx*blend;c.group.position.z+=dz*blend;
+  if(dist>.12)c.group.rotation.y=Math.atan2(-dx,-dz);
+  c.phase+=dt*(dist>.35?10:2);const swing=dist>.35?Math.sin(c.phase)*.48:0;
+  c.legs[0].rotation.x=swing;c.legs[1].rotation.x=-swing;c.arms[0].rotation.x=-swing*.65;c.arms[1].rotation.x=swing*.65;
+ }
+}
 const touchDevice=window.matchMedia('(pointer: coarse)').matches;
 let workshopActive=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0;
 const panel=document.querySelector('#panel'),welcome=document.querySelector('#welcome'),crosshair=document.querySelector('#crosshair'),target=document.querySelector('#target');
 function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
-function pick(){if(ibcSorting.getActive()){const hit=ibcSorting.pick(raycaster,center);selected=null;target.textContent=hit?.title||'';target.style.opacity=hit?'1':'0';return}raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
-function interact(){if(ibcSorting.getActive()){ibcSorting.interact();return}if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
+function pick(){if(ibcConsole.isOpen()){selected=null;target.style.opacity='0';return}raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
+function interact(){if(ibcConsole.isOpen())return;if(selected?.userData.inspect?.action==='ibc-console'){ibcConsole.open();panel.classList.add('hidden');document.exitPointerLock?.();return}if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
 
 const mainMenu=document.querySelector('#main-menu');
 const theoryScreen=document.querySelector('#theory-screen');
@@ -108,13 +150,13 @@ initTheory();
 document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
 document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
-document.querySelector('#open-ibc-sort').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='none';theoryScreen.style.display='none';backMenu.style.display='inline-block';workshopActive=true;yaw=Math.PI;pitch=0;camera.position.set(-18,1.68,9);ibcSorting.start();if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1';document.querySelector('#touch-interact').textContent='ВЗАИМОДЕЙСТВОВАТЬ'}});
-backMenu.addEventListener('click',()=>{document.exitPointerLock?.();ibcSorting.stop();workshopActive=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
+
+backMenu.addEventListener('click',()=>{document.exitPointerLock?.();ibcConsole.close();workshopActive=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
 document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';workshopActive=true;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}});
 document.querySelector('#close').addEventListener('click',()=>{panel.classList.add('hidden')});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(!touchDevice)crosshair.style.opacity=locked?'1':'0'});
 document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact()});
+document.addEventListener('keydown',e=>{if(e.code==='Escape'&&ibcConsole.isOpen()){ibcConsole.close();return}keys[e.code]=true;if(e.code==='KeyE')interact()});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
 if(touchDevice){
@@ -133,7 +175,7 @@ if(touchDevice){
 }
 let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);ibcSorting.update(dt);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked||(touchDevice&&workshopActive)){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?9:5.5;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-80,80);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-62,62);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked||(touchDevice&&workshopActive)){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?9:5.5;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-80,80);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-62,62);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}updateCompanions(dt);renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
