@@ -150,11 +150,12 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
       const x=-22.2+col*3.05,z=15.3+row*2.65;
       const group=new THREE.Group(); group.position.set(x,0,z); root.add(group);
       cyl(group,'receiving tank shell',.68,.68,1.55,[0,.92,0],tankMat,20);
+      const fillMesh=new THREE.Mesh(new THREE.CylinderGeometry(.56,.56,1.42,16),liquid); fillMesh.position.y=.18; fillMesh.scale.y=.001; group.add(fillMesh);
       const rim=new THREE.Mesh(new THREE.TorusGeometry(.68,.045,6,24),metal); rim.rotation.x=Math.PI/2; rim.position.y=1.7; group.add(rim);
       const label=makeTextPlane(item.name,1.65,.32); label.position.set(0,2.05,.72); group.add(label);
       const hit=box(group,'receiving tank target',[1.9,2.7,1.8],[0,1.2,0],hitMat,false);
       hit.userData.sortTarget={kind:'tank',materialId:item.id,name:item.name,group};
-      hitTargets.push(hit); tanks.set(item.id,{group,fill:0});
+      hitTargets.push(hit); tanks.set(item.id,{group,fill:0,fillMesh});
     });
     const qGroup=new THREE.Group(); qGroup.position.set(-8.1,0,20.6); root.add(qGroup);
     box(qGroup,'quarantine base',[2.3,.22,1.8],[0,.12,0],dark);
@@ -163,7 +164,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
     const qHit=box(qGroup,'quarantine target',[2.5,2.8,2.1],[0,1.2,0],hitMat,false);
     qHit.userData.sortTarget={kind:'quarantine',name:'КАРАНТИН',group:qGroup}; hitTargets.push(qHit);
 
-    const pumpGroup=new THREE.Group(); pumpGroup.position.set(-7.9,0,28.5); root.add(pumpGroup);
+    const pumpGroup=new THREE.Group(); pumpGroup.position.set(-3.0,0,20.6); root.add(pumpGroup);
     box(pumpGroup,'pump skid',[2.4,.18,1.4],[0,.1,0],dark);
     box(pumpGroup,'pump motor',[.8,.7,.75],[-.55,.56,0],metal);
     cyl(pumpGroup,'pump housing',.42,.42,.55,[.48,.57,0],tankMat,20,[0,0,Math.PI/2]);
@@ -290,7 +291,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
     const item=rawMaterialById[current.materialId];
     if(item.status!=='needs-product-identity'){
       const dest=tanks.get(current.materialId);
-      if(dest) dest.fill=Math.min(1,dest.fill+.08);
+      if(dest){dest.fill=Math.min(1,dest.fill+.08);dest.fillMesh.scale.y=dest.fill;dest.fillMesh.position.y=.18+.71*dest.fill;}
     }
     const slot=current.slot;
     root.remove(current.group);
@@ -309,7 +310,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
     }
     phase='inspect';
     hideMaterial();
-    setStage(completed>=200?'СЕССИЯ ЗАВЕРШЕНА':'СОРТИРОВКА IBC',completed>=200?'Все 200 IBC обработаны.':'Завершено '+completed+' из 200. На площадке остаётся до 64 IBC.');
+    setStage(completed>=200?'СЕССИЯ ЗАВЕРШЕНА':'СОРТИРОВКА IBC',completed>=200?'Все 200 IBC обработаны. Ошибок: '+errors+'.':'Завершено '+completed+' из 200 · Ошибок: '+errors+'. На площадке остаётся до 64 IBC.');
     say(completed>=200?'Все 200 IBC обработаны. Ошибок: '+errors+'.':'IBC обработан. Осмотри следующий контейнер.');
   }
 
