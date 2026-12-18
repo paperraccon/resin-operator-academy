@@ -90,6 +90,8 @@ const cabinetHit=box(scene,'cabinet target',[5,2.7,1.4],[19,1.35,8],new THREE.Me
 document.querySelector('#count').textContent=inspectables.length;
 const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0),keys={};
 let yaw=0,pitch=0,locked=false,selected=null;
+const touchDevice=window.matchMedia('(pointer: coarse)').matches;
+let workshopActive=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0;
 const panel=document.querySelector('#panel'),welcome=document.querySelector('#welcome'),crosshair=document.querySelector('#crosshair'),target=document.querySelector('#target');
 function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
 function pick(){raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
@@ -102,16 +104,30 @@ document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.st
 const backMenu=document.querySelector('#back-menu');
 document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
 backMenu.addEventListener('click',()=>{document.exitPointerLock?.();panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none'});
-document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';renderer.domElement.requestPointerLock?.()});
+document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';workshopActive=true;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}});
 document.querySelector('#close').addEventListener('click',()=>{panel.classList.add('hidden')});
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;crosshair.style.opacity=locked?'1':'0'});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(!touchDevice)crosshair.style.opacity=locked?'1':'0'});
 document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact()});
 document.addEventListener('keyup',e=>keys[e.code]=false);
-renderer.domElement.addEventListener('click',()=>{if(welcome.style.display==='none'&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
+renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
+if(touchDevice){
+ const stickArea=document.querySelector('#move-pad'),stick=document.querySelector('#move-stick');let stickPointer=null;
+ const resetStick=()=>{stickPointer=null;moveX=0;moveY=0;stick.style.transform='translate(0,0)'};
+ stickArea.addEventListener('pointerdown',e=>{stickPointer=e.pointerId;stickArea.setPointerCapture(e.pointerId);updateStick(e)});
+ stickArea.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)updateStick(e)});
+ stickArea.addEventListener('pointerup',e=>{if(e.pointerId===stickPointer)resetStick()});
+ stickArea.addEventListener('pointercancel',resetStick);
+ function updateStick(e){const r=stickArea.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=42,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max}moveX=dx/max;moveY=dy/max;stick.style.transform=`translate(${dx}px,${dy}px)`}
+ const look=document.querySelector('#look-zone');
+ look.addEventListener('pointerdown',e=>{lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;look.setPointerCapture(e.pointerId)});
+ look.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch-dy*.0035,-1.2,1.2)});
+ const endLook=e=>{if(e.pointerId===lookPointer)lookPointer=null};look.addEventListener('pointerup',endLook);look.addEventListener('pointercancel',endLook);
+ document.querySelector('#touch-interact').addEventListener('click',interact);
+}
 let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;dir.normalize();const speed=keys.ShiftLeft?5:3;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-23,23);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-16,16);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked||(touchDevice&&workshopActive)){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const speed=keys.ShiftLeft?5:3;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-23,23);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-16,16);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
