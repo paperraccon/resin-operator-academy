@@ -6,55 +6,55 @@
 export const rawMaterials = [
   {
     id: 'phenol', name: 'Фенол', formula: 'C6H5OH', cas: '108-95-2',
-    grade: 'Чистый фенол; состояние зависит от температуры',
+    grade: 'Чистый расплавленный фенол; жидкое состояние в учебной модели',
     properties: {
-      density: { value: 1.07, unit: 'г/см³', condition: '20 °C' },
-      ph: { value: 5, condition: '50 г/л в воде, 20 °C' },
-      viscosity: null, color: 'Бесцветный; при хранении может менять оттенок',
+      density: { value: 1.05, unit: 'г/см³', condition: '50 °C, расплав' },
+      ph: { min: 4, max: 5, condition: '10 г/л в воде, 20 °C' },
+      viscosity: { value: 3.437, unit: 'мПа·с', condition: '50 °C, динамическая' }, color: 'Прозрачная бесцветная жидкость в расплавленном состоянии',
       odor: 'Характерный резкий запах; не использовать для распознавания'
     },
-    notes: 'Чистый фенол плавится примерно при 38 °C: при обычной комнатной температуре это может быть твёрдое вещество. Для IBC-профиля предприятия нужна точная марка и температура поставки.',
-    source: ['https://www.merckmillipore.com/DE/en/product/Phenol%2CMDA_CHEM-822296', 'https://www.carlroth.com/medias/SDB-3215-DE-EN.pdf'],
+    notes: 'Профиль именно расплавленного чистого фенола. Для справки: температура плавления около 40,9 °C; плотность 1,05 г/см³ и динамическая вязкость 3,437 мПа·с приведены при 50 °C. В игре он обозначен как горячий расплав; эти числа не являются уставками подогрева или перекачки.',
+    source: ['https://www.borealisgroup.com/storage/Datasheets/PHENOL-MSDS-REG_EU-EN-V19-SDS-EUR-5110-10070092.pdf', 'https://www.shell.com/content/dam/shell/assets/en/business-functions/catalysts-technologies/documents/chemicals/chs-phenol-rev-13.pdf'],
     status: 'reference'
   },
   {
     id: 'formalin', name: 'Формалин', formula: 'CH2O in water', cas: '50-00-0',
-    grade: 'Раствор формальдегида 37%, стабилизированный примерно 10% метанола',
+    grade: 'Раствор формальдегида 54%; стабилизатор зависит от марки',
     properties: {
-      density: { value: 1.09, unit: 'г/см³', condition: '20 °C' },
-      ph: { min: 2.8, max: 4.0, condition: '20 °C, водный раствор' },
+      density: { min: 1.15, max: 1.16, unit: 'г/см³', condition: '20 °C, ориентир для раствора 54%; зависит от стабилизатора' },
+      ph: { min: 2.5, max: 3.5, condition: 'водный раствор формальдегида; типичный диапазон' },
       viscosity: null, color: 'Бесцветная жидкость',
       odor: 'Характерный резкий запах; не использовать для распознавания'
     },
-    notes: 'Справочные данные для 37%-го раствора с метанольным стабилизатором. Концентрация и стабилизатор должны совпадать с конкретным продуктом.',
-    source: ['https://www.merckmillipore.com/RW/en/product/mm/104002'],
+    notes: 'Исправлено на 54%. Плотность дана ориентировочно по справочным данным для растворов 48–55% и зависит от содержания метанола/другого стабилизатора. pH — типичный диапазон промышленных растворов формальдегида, не спецификация конкретной партии. Вязкость оставлена незаполненной до получения паспорта точной марки.',
+    source: ['https://onlinelibrary.wiley.com/doi/10.1002/14356007.a11_619.pub2'],
     status: 'reference'
   },
   {
     id: 'dea', name: 'ДЭА (диэтаноламин)', formula: 'C4H11NO2', cas: '111-42-2',
-    grade: 'Диэтаноламин; чистый продукт',
+    grade: 'ДЭА чистый (ориентир ≥99%); в IBC — расплав/подогретый продукт',
     properties: {
-      density: { value: 1.097, unit: 'г/см³', condition: '20 °C' },
+      density: { value: 1.095, unit: 'г/см³', condition: '20 °C' },
       ph: { min: 11, max: 12, condition: '105 г/л в воде, 25 °C' },
-      viscosity: { value: 357.2, unit: 'мм²/с', condition: '30 °C' },
+      viscosity: { value: 390.9, unit: 'мПа·с', condition: '30 °C, динамическая' },
       color: 'Бесцветная или слегка окрашенная жидкость/твёрдое вещество около температуры плавления',
       odor: 'Слабый аммиачный; не использовать для распознавания'
     },
-    notes: 'Температура плавления около 27 °C: агрегатное состояние и текучесть зависят от температуры.',
-    source: ['https://www.merckmillipore.com/DE/en/product/Diethanolamine%2CMDA_CHEM-116205', 'https://www.cdc.gov/niosh/docket/review/docket263/pdfs/ReportOnCarcinogens.pdf'],
+    notes: 'Чистый ДЭА плавится примерно при 27 °C и при 20 °C может быть твёрдым. В IBC для этой игровой карточки задан расплавленный/подогретый продукт. Динамическая вязкость около 390,9 мПа·с при 30 °C; это справочная характеристика, не режим насоса.',
+    source: ['https://www.carlroth.com/medias/SDB-0332-GB-EN.pdf', 'https://www.univarsolutions.com/diethanolamine-99-3220000'],
     status: 'reference'
   },
   {
     id: 'naoh', name: 'NaOH (гидроксид натрия)', formula: 'NaOH', cas: '1310-73-2',
-    grade: 'Водный раствор 50%',
+    grade: 'Водный раствор гидроксида натрия 46%',
     properties: {
-      density: { value: 1.52, unit: 'г/см³', condition: '20 °C' },
-      ph: { value: 14, condition: '89 г/л в воде, 20 °C' },
-      viscosity: null, color: 'Бесцветная жидкость',
+      density: { value: 1.48, unit: 'г/см³', condition: '20 °C, раствор 46%' },
+      ph: { value: 14, condition: 'водный раствор, 20 °C' },
+      viscosity: { value: 60, unit: 'мПа·с', condition: '20 °C, ориентир; интерполяция между 45% и 50%' }, color: 'Бесцветная жидкость',
       odor: 'Без запаха; не использовать для распознавания'
     },
-    notes: 'pH указан для разбавленной лабораторной пробы, а не как прямое измерение концентрата.',
-    source: ['https://www.merckmillipore.com/INTL/en/product/Sodium-hydroxide-solution-500-0%2CMDA_CHEM-100238'],
+    notes: 'Профиль исправлен на 46%. Плотность 1,48 г/см³ соответствует опубликованной справочной таблице для раствора 46%. Вязкость около 60 мПа·с — оценка интерполяцией между данными 45% и 50% растворов при 20 °C; для производственной точности нужен паспорт поставщика.',
+    source: ['https://www.nhmrc.gov.au/file/23609/download', 'https://solutions.covestro.com/fr/products/caustic/caustic-soda-50_000000000005452627'],
     status: 'reference'
   },
   {
