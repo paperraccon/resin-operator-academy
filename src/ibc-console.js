@@ -60,7 +60,8 @@ export function createIbcConsole() {
 
   const $ = id => root.querySelector('#' + id);
   const palette = ['#d7c7a6','#a8c9d4','#c7c3a9','#c9d4d7','#d6c6a9','#b8cbd0','#d3c4a4','#c7d2c9','#b8c9d2','#d7d1bb','#d3c7b1','#c4cbd0','#d6c9b4','#b9d2c8','#d9c99f','#c4d2e0'];
-  let queue = [], grid = [], selectedIndex = -1, selectedTank = null;\n  const tankLevels = new Map(rawMaterials.map(item => [item.id, 0]));
+  let queue = [], grid = [], selectedIndex = -1, selectedTank = null;
+  const tankLevels = new Map(rawMaterials.map(item => [item.id, 0]));
   let completed = 0, score = 0, streak = 0, lives = 3, best = 0, transfer = null;
   let hoseIbc = false, hoseTank = false, open = false, timer = null;
   try { best = Number(localStorage.getItem('roa-ibc-best') || 0); } catch {}
@@ -108,7 +109,8 @@ export function createIbcConsole() {
     const el=$('ic-tanks');el.replaceChildren();
     rawMaterials.forEach(item=>{
       const b=document.createElement('button');b.className='ic-tank'+(selectedTank===item.id?' selected':'');b.textContent=item.name;
-      b.addEventListener('click',()=>selectTank(item.id));\n      const level=document.createElement('small');level.textContent='Заполнение '+Math.round((tankLevels.get(item.id)||0)*100)+'%';b.append(level);el.append(b);
+      b.addEventListener('click',()=>selectTank(item.id));
+      const level=document.createElement('small');level.textContent='Заполнение '+Math.round((tankLevels.get(item.id)||0)*100)+'%';b.append(level);el.append(b);
     });
     $('ic-quarantine').classList.toggle('selected',selectedTank==='quarantine');
   }
