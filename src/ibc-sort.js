@@ -61,6 +61,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
   let errors = 0;
   let current = null;
   let hovered = null;
+  let selectedDestination = null;
   let phase = 'inspect';
   let transferTimer = 0;
   let hose = null;
@@ -264,21 +265,37 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
       const needsQuarantine=item.status==='needs-product-identity';
       const correct=needsQuarantine?hovered.kind==='quarantine':(hovered.kind==='tank'&&hovered.materialId===current.materialId);
       if(!correct){errors++;say('Неверный выбор. Перепроверь характеристики. Ошибка №'+errors+'.');return true;}
+      selectedDestination=hovered;
       if(hovered.kind==='quarantine'){
-        say('IBC направлен в карантин: данных недостаточно для безопасной идентификации.');
+        say('IBC направлен в карантин. Теперь подойди к самому IBC и подключи к нему учебный шланг.');
       } else {
-        say('Ёмкость выбрана верно. Учебная линия готова к визуальному подключению.');
+        say('Ёмкость выбрана верно. Теперь подойди к самому IBC и подключи к нему учебный шланг.');
       }
-      connectHose(current,hovered);
+      phase='connect-ibc';
+      setStage('ШАГ 2 / 4 · ПОДКЛЮЧЕНИЕ К IBC', 'Подойди к выбранному IBC, наведи прицел на него и нажми E.');
+      return true;
+    }
+    if(phase==='connect-ibc'){
+      if(hovered.kind!=='ibc' || hovered.ibc!==current){say('Нужно подключить шланг именно к выбранному IBC.');return true;}
+      phase='connect-destination';
+      say('Шланг подключён к IBC. Теперь подойди к выбранной приёмной ёмкости и подключи второй конец.');
+      setStage('ШАГ 3 / 4 · ПОДКЛЮЧЕНИЕ К ПРИЁМНИКУ', 'Подойди к выбранной ёмкости и нажми E.');
+      return true;
+    }
+    if(phase==='connect-destination'){
+      const sameTarget=hovered.kind===selectedDestination.kind && (hovered.kind==='tank'?hovered.materialId===selectedDestination.materialId:hovered.kind==='quarantine');
+      if(!sameTarget){say('Подключи второй конец шланга к той ёмкости, которую выбрал ранее.');return true;}
+      connectHose(current,selectedDestination);
       phase='pump';
-      setStage('ШАГ 2 / 3 · ПОДКЛЮЧЕНИЕ', 'Шланг подключён в учебной модели. Подойди к насосу и нажми E для запуска симуляции.');
+      say('Оба конца шланга подключены. Теперь подойди к учебному насосу и запусти его.');
+      setStage('ШАГ 4 / 4 · ЗАПУСК НАСОСА', 'Подойди к учебному насосу и нажми E.');
       return true;
     }
     if(phase==='pump'){
       if(hovered.kind!=='pump'){say('Подойди к учебному насосу и нажми E.');return true;}
       phase='transfer';
       transferTimer=3.2;
-      setStage('ШАГ 3 / 3 · УЧЕБНЫЙ ПЕРЕЛИВ', 'Идёт условная анимация перелива. Это не моделирование реального режима насоса.');
+      setStage('УЧЕБНЫЙ ПЕРЕЛИВ', 'Идёт условная анимация перелива. Это не моделирование реального режима насоса.');
       say('Учебный насос запущен. Дождись завершения анимации.');
       return true;
     }
@@ -300,7 +317,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
       if(hitTargets[i].userData.sortTarget?.kind==='ibc'&&hitTargets[i].userData.sortTarget.ibc===current) hitTargets.splice(i,1);
     }
     completed++;
-    current=null; hovered=null;
+    current=null; hovered=null; selectedDestination=null;
     removeHose();
     const next=queue.shift();
     if(next){
@@ -327,14 +344,14 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
   function start() {
     if(hasStarted) resetIbcSlots();
     hasStarted=true;
-    active=true; root.visible=true; completed=0; errors=0; current=null; hovered=null; phase='inspect'; transferTimer=0;
+    active=true; root.visible=true; completed=0; errors=0; current=null; hovered=null; selectedDestination=null; phase='inspect'; transferTimer=0;
     status.style.display='block'; hud.style.display='none'; message.style.display='none';
     setStage('СОРТИРОВКА IBC · 0 / 200','На площадке 64 IBC. Осмотри контейнер, определи сырьё, выбери ёмкость, подключи шланг и запусти учебный насос.');
     say('Найди IBC, наведи на него прицел и нажми E. WASD — движение, мышь — обзор.');
   }
   function stop() {
     active=false; root.visible=false; status.style.display='none'; hud.style.display='none'; message.style.display='none';
-    removeHose(); current=null; hovered=null; phase='inspect';
+    removeHose(); current=null; hovered=null; selectedDestination=null; phase='inspect';
   }
   function getActive(){return active;}
   return {start,stop,pick,interact,update,getActive};
