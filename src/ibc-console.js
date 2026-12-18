@@ -149,6 +149,7 @@ export function createIbcConsole() {
     const ibc=grid[selectedIndex], item=rawMaterialById[ibc.materialId];
     const correct=item.status==='needs-product-identity'?selectedTank==='quarantine':selectedTank===item.id;
     if(correct){
+      if(selectedTank!=='quarantine')tankLevels.set(selectedTank,Math.min(1,(tankLevels.get(selectedTank)||0)+.08));
       completed++;streak++;score+=10+Math.min(streak,10);
       $('ic-message').textContent='✓ Верно. '+ibc.id+' отправлен в '+(selectedTank==='quarantine'?'карантин':item.name)+'.';
       grid.splice(selectedIndex,1);
