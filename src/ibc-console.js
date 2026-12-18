@@ -78,7 +78,7 @@ export function createIbcConsole() {
     queue = all;
     grid = queue.splice(0,64);
     selectedIndex = -1; selectedTank = null; completed = 0; score = 0; streak = 0; lives = 3; resetConnections();
-    renderAll();
+    renderHud(); renderGrid(); renderTanks();
   }
   function resetConnections() {
     hoseIbc = false; hoseTank = false; transfer = null;
@@ -113,7 +113,7 @@ export function createIbcConsole() {
     $('ic-quarantine').classList.toggle('selected',selectedTank==='quarantine');
   }
   function selectIbc(i) {
-    if (transfer) return;
+    if (transfer !== null || lives <= 0 || completed >= 200) return;
     selectedIndex=i; selectedTank=null; resetConnections();
     const ibc=grid[i], item=rawMaterialById[ibc.materialId];
     $('ic-current').textContent='АНАЛИЗАТОР · '+ibc.id;
@@ -132,13 +132,13 @@ export function createIbcConsole() {
     renderTanks();
   }
   function connectIbc() {
-    if(selectedIndex<0||!selectedTank||transfer)return;
+    if(selectedIndex<0||!selectedTank||transfer !== null||lives<=0||completed>=200)return;
     hoseIbc=true;$('ic-hose-ibc').disabled=true;$('ic-hose-tank').disabled=false;
     $('ic-pump-state').textContent='Шланг подключён к '+grid[selectedIndex].id+' · подключи второй конец';
     $('ic-message').textContent='Первое соединение готово. Подключи шланг к выбранной ёмкости.';
   }
   function connectTank() {
-    if(!hoseIbc||!selectedTank||transfer)return;
+    if(!hoseIbc||!selectedTank||transfer !== null||lives<=0||completed>=200)return;
     hoseTank=true;$('ic-hose-tank').disabled=true;$('ic-start-pump').disabled=false;
     $('ic-pump-state').textContent='Шланг соединён с обеих сторон · насос готов';
     $('ic-message').textContent='Соединение собрано. Можно запускать учебную перекачку.';
@@ -162,7 +162,7 @@ export function createIbcConsole() {
     if(lives<=0){$('ic-hose-ibc').disabled=true;$('ic-hose-tank').disabled=true;$('ic-start-pump').disabled=true;}
   }
   function startPump() {
-    if(!hoseTank||transfer)return;
+    if(!hoseTank||transfer !== null||lives<=0||completed>=200)return;
     const ibc=grid[selectedIndex], item=rawMaterialById[ibc.materialId];
     const correct=item.status==='needs-product-identity'?selectedTank==='quarantine':selectedTank===item.id;
     if(!correct){finish();return;}
@@ -179,7 +179,7 @@ export function createIbcConsole() {
   $('ic-start-pump').addEventListener('click',startPump);
   $('ic-quarantine').addEventListener('click',()=>selectTank('quarantine'));
   $('ic-close').addEventListener('click',close);
-  function openConsole(){if(!open){if(!grid.length)newBatch();open=true;root.classList.add('open');}}
+  function openConsole(){if(!open){if(!grid.length&&completed<200&&lives>0)newBatch();open=true;root.classList.add('open');}}
   function close(){open=false;root.classList.remove('open');if(timer){clearInterval(timer);timer=null;transfer=null;$('ic-impeller').classList.remove('running');}}
   function isOpen(){return open;}
   newBatch();
