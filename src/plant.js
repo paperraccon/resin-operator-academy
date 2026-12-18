@@ -1,0 +1,173 @@
+// Lightweight procedural campus for Resin Operator Academy.
+// Representative training layout: not an engineering or operating drawing.
+export function createPlant(scene, THREE, M, helpers) {
+  const { box, cyl, pipe, plate } = helpers;
+  const concrete = M.concrete, steel = M.steel, dark = M.dark;
+  const yellow = M.yellow, blue = M.blue, orange = M.orange;
+  const makeMat = (color, metalness=0, roughness=.7) =>
+    new THREE.MeshStandardMaterial({ color, metalness, roughness });
+  const asphalt = makeMat(0x303a3d, .08, .96);
+  const pale = makeMat(0xb7c0bd, .18, .72);
+  const red = makeMat(0x9b5140, .35, .55);
+  const green = makeMat(0x657e70, .25, .65);
+  const glass = new THREE.MeshStandardMaterial({color:0x9fc4c5, transparent:true, opacity:.28, roughness:.15});
+  const slab = (x,z,w,d) => box(scene,'process area slab',[w,.18,d],[x,.08,z],concrete);
+  const sign = (text,x,z,y=7) => plate(scene,text,[x,y,z]);
+  const tank = (x,z,r,h,id,mat=M.paint) => {
+    const g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+    cyl(g,'vertical storage tank',r,r,h,[0,h/2+.18,0],mat,28);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(r,20,10,0,Math.PI*2,0,Math.PI/2),mat);
+    dome.position.y=h+.18; dome.castShadow=true; g.add(dome);
+    cyl(g,'tank vent',.13,.13,.5,[0,h+.48,0],dark,12);
+    for(let a=0;a<4;a++){const q=a*Math.PI/2;box(g,'tank leg',[.14,.55,.14],[Math.cos(q)*r*.72,.28,Math.sin(q)*r*.72],dark)}
+    pipe(g,[[r,.65,0],[r+.65,.65,0],[r+.65,.28,0],[r+1.15,.28,0]],.055,blue);
+    plate(g,id,[0,h*.65,r+.02]);
+    return g;
+  };
+  const vessel=(x,z,id,h=7,r=1.05,mat=steel)=>{
+    const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+    cyl(g,'process vessel',r,r,h,[0,h/2+.2,0],mat,32);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(r,24,12,0,Math.PI*2,0,Math.PI/2),mat);
+    cap.position.y=h+.2;cap.castShadow=true;g.add(cap);
+    cyl(g,'top drive',.28,.28,.8,[0,h+.7,0],dark,16);
+    cyl(g,'motor',.38,.38,.55,[0,h+1.35,0],M.paint,20);
+    for(let a=0;a<4;a++){const q=a*Math.PI/2;box(g,'support',[.16,1,.16],[Math.cos(q)*r*.72,.55,Math.sin(q)*r*.72],dark)}
+    pipe(g,[[r,.9,0],[r+1,.9,0],[r+1,2.1,0],[r+1.7,2.1,0]],.07,orange);
+    plate(g,id,[0,h*.55,r+.02]);
+    return g;
+  };
+  const pump=(x,z,id)=>{
+    const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+    box(g,'pump foundation',[2.2,.22,1.3],[0,.14,0],dark);
+    box(g,'motor',[.85,.72,.72],[-.45,.62,0],M.paint);
+    cyl(g,'pump housing',.42,.42,.55,[.48,.65,0],steel,24,[0,0,Math.PI/2]);
+    cyl(g,'flange',.27,.27,.12,[.82,.65,0],dark,18,[0,0,Math.PI/2]);
+    pipe(g,[[-.45,1,0],[-.45,1.45,0],[.5,1.45,0],[.5,1.05,0]],.055,blue);
+    plate(g,id,[0,1.35,.67]);
+  };
+  const canopy=(cx,cz,w,d,roofY=9)=>{
+    slab(cx,cz,w,d);
+    for(const x of [cx-w/2+1,cx+w/2-1]) for(const z of [cz-d/2+1,cz+d/2-1]){
+      box(scene,'canopy column',[.35,roofY,.35],[x,roofY/2+.15,z],dark);
+      box(scene,'column base',[.75,.2,.75],[x,.2,z],steel);
+    }
+    box(scene,'roof edge',[w,.3,.45],[cx,roofY,cz-d/2],dark);
+    box(scene,'roof edge',[w,.3,.45],[cx,roofY,cz+d/2],dark);
+    box(scene,'roof beam',[.45,.3,d],[cx-w/2,roofY,cz],dark);
+    box(scene,'roof beam',[.45,.3,d],[cx+w/2,roofY,cz],dark);
+    for(let x=cx-w/2+3;x<cx+w/2;x+=4)box(scene,'roof purlin',[.14,.18,d],[x,roofY-.22,cz],steel);
+    for(const z of [cz-d/2+1,cz+d/2-1]){
+      box(scene,'safety rail',[w-2,.08,.08],[cx,1.15,z],yellow);
+    }
+  };
+
+  // Internal roads and pedestrian routes.
+  box(scene,'main asphalt road',[12,.08,132],[0,.04,0],asphalt,false);
+  box(scene,'cross asphalt road',[150,.08,10],[0,.045,12],asphalt,false);
+  box(scene,'north service road',[150,.08,9],[0,.045,-43],asphalt,false);
+  for(let z=-62;z<=62;z+=8)box(scene,'road centre marking',[.18,.012,3],[0,.09,z],pale,false);
+  for(let x=-70;x<=70;x+=8)box(scene,'road centre marking',[3,.012,.18],[x,.095,12],pale,false);
+  // Walkway stripes around the main reactor workshop.
+  for(let x=-22;x<=22;x+=3)box(scene,'pedestrian marking',[.12,.018,1.2],[x,.11,19],yellow,false);
+
+  // FORMALIN unit: outdoor process frames, tall columns, storage and transfer pumps.
+  canopy(-49,-24,34,30,10);
+  sign('УЧАСТОК ФОРМАЛИНА',-49,-8,8.5);
+  vessel(-58,-28,'F-101',12,1.15,steel);
+  vessel(-50,-29,'F-102',10,1.05,steel);
+  vessel(-42,-28,'F-103',8,1.0,steel);
+  tank(-58,-12,2.1,5,'T-F01',green);
+  tank(-49,-12,2.1,5,'T-F02',green);
+  tank(-40,-12,2.1,5,'T-F03',green);
+  pump(-57,-39,'P-F01'); pump(-48,-39,'P-F02');
+  // Distinctive elevated process tower and stack (visual landmarks only).
+  cyl(scene,'formalin process tower',1.45,1.8,15,[-44,7.7,-23],steel,28);
+  cyl(scene,'tower upper section',1.1,1.45,5,[-44,17.4,-23],pale,28);
+  cyl(scene,'formalin stack',.62,.8,19,[-61,9.7,-18],dark,20);
+  pipe(scene,[[-62,7,-24],[-58,7,-24],[-54,8,-24],[-50,8,-24],[-45,8,-24]],.12,blue);
+  pipe(scene,[[-57,10,-16],[-50,10,-16],[-44,10,-16],[-38,10,-16]],.1,orange);
+
+  // KF resin unit is the existing central reactor workshop.
+  sign('УЧАСТОК КФ-СМОЛ',0,-17,8.2);
+  // A pipe bridge links the existing workshop to the formalin and FF units.
+  for(const x of [-35,-20,0,20,35]){
+    box(scene,'pipe rack trestle',[.28,7,.28],[x,3.5,-5],dark);
+    box(scene,'pipe rack crossbar',[5,.2,.25],[x,6.8,-5],steel);
+  }
+  pipe(scene,[[-61,7.0,-5],[-40,7,-5],[-20,7,-5],[0,7,-5],[20,7,-5],[42,7,-5],[61,7,-5]],.13,blue);
+  pipe(scene,[[-61,6.5,-4.5],[-40,6.5,-4.5],[-20,6.5,-4.5],[0,6.5,-4.5],[20,6.5,-4.5],[42,6.5,-4.5],[61,6.5,-4.5]],.1,orange);
+
+  // FF resin unit: separate open-sided production hall with reactor train.
+  canopy(49,-24,34,30,10);
+  sign('УЧАСТОК ФФ-СМОЛ',49,-8,8.5);
+  vessel(40,-29,'R-FF-01',8,1.25,steel);
+  vessel(49,-29,'R-FF-02',9,1.25,steel);
+  vessel(58,-29,'R-FF-03',8,1.25,steel);
+  tank(40,-12,1.8,4.5,'T-FF01',red);
+  tank(49,-12,1.8,4.5,'T-FF02',red);
+  tank(58,-12,1.8,4.5,'T-FF03',red);
+  pump(40,-39,'P-FF01'); pump(51,-39,'P-FF02');
+  pipe(scene,[[38,5,-34],[38,6,-24],[49,6,-24],[60,6,-24],[60,5,-15]],.11,orange);
+
+  // Shared raw-material and finished-product tank farm.
+  slab(0,47,54,27);
+  sign('РЕЗЕРВУАРНЫЙ ПАРК',0,60,6.3);
+  for(let i=0;i<6;i++){
+    const x=-21+i*8.4;
+    tank(x,43,2.35,6.2,'T-'+String(i+1).padStart(2,'0'),i%2?green:M.paint);
+    box(scene,'tank bund wall',[.22,1.1,7],[x+3.8,.65,43],yellow);
+  }
+  pipe(scene,[[-25,8,36],[-15,8,36],[0,8,36],[15,8,36],[25,8,36]],.12,blue);
+
+  // Warehouse, loading bays and tanker stand.
+  slab(48,47,36,26);
+  box(scene,'raw material warehouse',[27,9,16],[50,4.7,47],green);
+  box(scene,'warehouse roof',[29,.5,18],[50,9.4,47],dark);
+  for(const x of [42,49,56]){
+    box(scene,'loading shutter',[3.8,5,.16],[x,2.7,38.9],dark);
+    box(scene,'loading dock',[4.2,.65,2.2],[x,.45,37.8],steel);
+  }
+  sign('СКЛАД И ПОГРУЗКА',50,38,7.2);
+  // Simplified stationary tanker trailer and tractor.
+  box(scene,'tanker chassis',[12,.45,2.2],[70,.85,51],dark);
+  cyl(scene,'road tanker',1.05,1.05,9,[68,2.1,51],steel,28,[0,0,Math.PI/2]);
+  box(scene,'tractor cab',[3.2,2.8,2.6],[77,1.8,51],blue);
+  for(const x of [64,71,77])for(const z of [49.8,52.2])cyl(scene,'truck wheel',.52,.52,.28,[x,.55,z],dark,16,[Math.PI/2,0,0]);
+
+  // Control / operator building and utility substation.
+  slab(-49,46,30,22);
+  box(scene,'operator building',[22,6,13],[-49,3.1,46],pale);
+  box(scene,'operator roof',[23,.35,14],[-49,6.25,46],dark);
+  for(const x of [-56,-50,-44])box(scene,'operator window',[3,1.7,.08],[x,3.8,39.45],glass,false);
+  sign('ОПЕРАТОРНАЯ',-49,39.3,5.1);
+  slab(-75,44,12,20);
+  for(let i=0;i<3;i++){
+    box(scene,'electrical cabinet',[2.1,3.4,1.4],[-78+i*3,1.8,44],M.paint);
+    box(scene,'cabinet vent',[1.3,.12,.04],[-78+i*3,2.3,43.25],dark);
+  }
+  sign('ЭЛЕКТРОПОДСТАНЦИЯ',-75,34,4.7);
+
+  // Perimeter fence and gates around the training campus.
+  for(let x=-82;x<=82;x+=4){
+    for(const z of [-64,64]){
+      box(scene,'perimeter fence post',[.14,2.4,.14],[x,1.2,z],dark,false);
+    }
+    if(Math.abs(x)>8){
+      box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,1.95,-64],steel,false);
+      box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,.65,-64],steel,false);
+      box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,1.95,64],steel,false);
+      box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,.65,64],steel,false);
+    }
+  }
+  for(let z=-60;z<=60;z+=4)for(const x of [-82,82]){
+    box(scene,'perimeter fence post',[.14,2.4,.14],[x,1.2,z],dark,false);
+    box(scene,'perimeter fence rail',[.08,.09,3.9],[x,1.95,z+2],steel,false);
+    box(scene,'perimeter fence rail',[.08,.09,3.9],[x,.65,z+2],steel,false);
+  }
+  // Gate piers and a marked vehicle entrance.
+  for(const x of [-7,7]){
+    box(scene,'gate pier',[.7,3.2,.7],[x,1.6,64],steel);
+    box(scene,'gate lamp',[.25,.25,.25],[x,3.35,64],yellow);
+  }
+  sign('RESIN OPERATOR ACADEMY',0,63.4,4.1);
+}
