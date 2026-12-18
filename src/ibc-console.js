@@ -46,7 +46,7 @@ export function createIbcConsole() {
   const root = document.createElement('section');
   root.id = 'ibc-console';
   root.innerHTML = `
-    <header class="ic-head"><div><div class="ic-kicker">RESIN OPERATOR ACADEMY · ПУЛЬТ УЧЁТА СЫРЬЯ</div><h2>СОРТИРОВКА IBC · УЧЕБНЫЙ ПОСТ</h2></div><button id="ic-close">ЗАКРЫТЬ ✕</button></header>
+    <header class="ic-head"><div><div class="ic-kicker">RESIN OPERATOR ACADEMY · ПУЛЬТ УЧЁТА СЫРЬЯ</div><h2>СОРТИРОВКА IBC · УЧЕБНЫЙ ПОСТ</h2></div><div><button id="ic-restart">НОВАЯ ПАРТИЯ</button> <button id="ic-close">ЗАКРЫТЬ ✕</button></div></header>
     <div class="ic-hud"><span>ПЕРЕРАБОТАНО: <b id="ic-done">0 / 200</b></span><span>ОЧКИ: <b id="ic-score">0</b></span><span>СЕРИЯ: <b id="ic-streak">0</b></span><span>ПОПЫТКИ: <b id="ic-lives">♥♥♥</b></span><span>ЛУЧШИЙ: <b id="ic-best">—</b></span></div>
     <div class="ic-main">
       <section class="ic-card"><h3>ПЛОЩАДКА · 64 IBC ИЗ ПАРТИИ 200</h3><div id="ic-grid"></div><div class="ic-message" id="ic-message">Выбери контейнер на схеме.</div></section>
@@ -125,7 +125,7 @@ export function createIbcConsole() {
     renderGrid();renderTanks();
   }
   function selectTank(id) {
-    if(selectedIndex<0||transfer)return;
+    if(selectedIndex<0||transfer !== null||lives<=0||completed>=200)return;
     selectedTank=id;hoseIbc=false;hoseTank=false;
     $('ic-hose-ibc').disabled=false;$('ic-hose-tank').disabled=true;$('ic-start-pump').disabled=true;
     $('ic-pump-state').textContent='Получатель выбран · подключи шланг к IBC';
@@ -178,7 +178,7 @@ export function createIbcConsole() {
   $('ic-hose-tank').addEventListener('click',connectTank);
   $('ic-start-pump').addEventListener('click',startPump);
   $('ic-quarantine').addEventListener('click',()=>selectTank('quarantine'));
-  $('ic-close').addEventListener('click',close);
+  $('ic-close').addEventListener('click',close);\n  $('ic-restart').addEventListener('click',()=>newBatch());
   function openConsole(){if(!open){if(!grid.length&&completed<200&&lives>0)newBatch();open=true;root.classList.add('open');}}
   function close(){open=false;root.classList.remove('open');if(timer){clearInterval(timer);timer=null;transfer=null;$('ic-impeller').classList.remove('running');}}
   function isOpen(){return open;}
