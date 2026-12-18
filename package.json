@@ -10,6 +10,7 @@
     "build:win": "npm run build && electron-builder --win nsis"
   },
   "dependencies": {
+    "electron-updater": "^6.6.2",
     "three": "^0.180.0"
   },
   "devDependencies": {
@@ -29,13 +30,19 @@
       "electron/main.cjs",
       "package.json"
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "paperraccon",
+        "repo": "resin-operator-academy",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "target": [
         {
           "target": "nsis",
-          "arch": [
-            "x64"
-          ]
+          "arch": ["x64"]
         }
       ]
     },
