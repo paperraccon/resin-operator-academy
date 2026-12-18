@@ -1,8 +1,18 @@
 # Resin Operator Academy — Reactor Hall
 
-First browser-based 3D scene prototype. Built with Three.js and Vite.
+A browser-based 3D training prototype built with Three.js and Vite, with a Windows desktop installer powered by Electron.
 
-## Run locally
+## Install on Windows
+
+1. Open the repository's **Actions** tab on GitHub.
+2. Select the latest successful **Build Windows installer** run.
+3. In **Artifacts**, download `Resin-Operator-Academy-Windows-Installer`.
+4. Extract the downloaded ZIP and run the `.exe` installer.
+5. Launch **Resin Operator Academy** from the desktop shortcut or Start menu.
+
+The installer is currently built for 64-bit Windows. The first build starts automatically after changes reach the `main` branch. It can also be started manually from the Actions tab with **Run workflow**.
+
+## Run in a browser for development
 
 Requirements: Node.js 20.19+ or 22.12+.
 
@@ -13,6 +23,17 @@ npm run dev
 
 Open the local URL printed by Vite.
 
+## Build the Windows installer locally
+
+On a Windows computer:
+
+```bash
+npm install
+npm run build:win
+```
+
+The installer will be created in the `release` folder.
+
 ## Controls
 
 - Click **ВОЙТИ В ЦЕХ** to enter.
@@ -21,7 +42,7 @@ Open the local URL printed by Vite.
 - E — inspect the highlighted equipment.
 - Shift — move faster.
 - Esc — release mouse pointer.
-- Use the top-right graphics toggle to disable shadows and lower pixel ratio.
+- Use the top-right graphics toggle to disable shadows and lower render resolution.
 
 ## Included
 
@@ -31,10 +52,6 @@ Open the local URL printed by Vite.
 - Pipe runs, valves, gauges, service platform, stairs and safety rails.
 - Industrial hall frame, lighting and local control cabinets.
 - Equipment inspection cards.
-
-## Performance
-
-The scene uses procedural geometry and shared materials rather than large downloaded models. Antialiasing is disabled, device pixel ratio is capped, and shadow-map resolution is limited. The low graphics mode disables shadows and reduces render resolution.
 
 ## Important
 
