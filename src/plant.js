@@ -12,7 +12,16 @@ export function createPlant(scene, THREE, M, helpers) {
   const green = makeMat(0x657e70, .25, .65);
   const glass = new THREE.MeshStandardMaterial({color:0x9fc4c5, transparent:true, opacity:.28, roughness:.15});
   const slab = (x,z,w,d) => box(scene,'process area slab',[w,.18,d],[x,.08,z],concrete);
-  const sign = (text,x,z,y=7) => plate(scene,text,[x,y,z]);
+  const sign = (text,x,z,y=7) => {
+    const canvas=document.createElement('canvas'); canvas.width=768; canvas.height=144;
+    const ctx=canvas.getContext('2d'); ctx.fillStyle='#18252b'; ctx.fillRect(0,0,768,144);
+    ctx.strokeStyle='#d5a35e'; ctx.lineWidth=7; ctx.strokeRect(4,4,760,136);
+    ctx.fillStyle='#f0eee7'; ctx.font='bold 43px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(text,384,73,720);
+    const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace;
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.05),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
+    mesh.position.set(x,y,z); scene.add(mesh); return mesh;
+  };
   const tank = (x,z,r,h,id,mat=M.paint) => {
     const g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
     cyl(g,'vertical storage tank',r,r,h,[0,h/2+.18,0],mat,28);
