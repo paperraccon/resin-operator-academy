@@ -31,3 +31,16 @@ button.menu-card{cursor:pointer}.menu-card.active{border-color:#d5a45e;backgroun
 .theory-answer,.theory-done{margin-top:10px;padding:10px 13px;border:1px solid #d6a35f88;background:#17252a;color:#e6bd80;font:10px 'IBM Plex Mono';cursor:pointer}.theory-response{margin-top:10px!important;color:#dce5e3!important}
 .theory-done{background:#d6a35f;color:#172128;font-weight:700}.theory-disclaimer{padding:12px 0 0;color:#89999e;font:8px/1.7 'IBM Plex Mono';letter-spacing:.3px}
 @media(max-width:700px){.theory-screen{inset:68px 4vw 14px}.theory-heading{align-items:start;flex-direction:column;gap:9px;padding:8px 0 13px}.theory-heading h1{font-size:32px}.theory-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:8px}.theory-nav{flex-direction:row;overflow-x:auto;overflow-y:hidden}.theory-nav-item{min-width:180px;padding:10px}.theory-content{padding:18px}.theory-disclaimer{font-size:7px}}
+
+
+/* Touch controls are only shown on phones/tablets with a touch pointer. */
+#touch-controls{display:none;position:absolute;z-index:3;inset:0;pointer-events:none;touch-action:none}
+#touch-controls.visible{display:block}
+#look-zone{position:absolute;right:0;top:15%;width:48%;height:62%;pointer-events:auto;touch-action:none;display:flex;align-items:flex-start;justify-content:center;padding-top:12px;color:#dce5e477;font:9px 'IBM Plex Mono';letter-spacing:1.5px}
+#move-pad{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(28px,env(safe-area-inset-bottom));width:124px;height:124px;border:1px solid #dce6e65c;border-radius:50%;background:#101b22a8;pointer-events:auto;touch-action:none;display:grid;place-items:center}
+#move-pad:before{content:'';position:absolute;width:76px;height:76px;border:1px solid #dce6e62c;border-radius:50%}
+#move-stick{position:absolute;width:48px;height:48px;border-radius:50%;background:#d6a35fdd;border:2px solid #f3d09a;box-shadow:0 3px 14px #0008;pointer-events:none}
+#move-pad small{position:absolute;bottom:-18px;color:#dce5e5bb;font:8px 'IBM Plex Mono';letter-spacing:1px}
+#touch-interact{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(44px,env(safe-area-inset-bottom));pointer-events:auto;touch-action:manipulation;border:1px solid #f0c27d;background:#17252be8;color:#f0c27d;padding:15px 18px;font:700 10px 'IBM Plex Mono';letter-spacing:1px;border-radius:3px}
+#touch-interact:active{background:#d6a35f;color:#172128}
+@media(max-width:700px){.topbar{padding-top:env(safe-area-inset-top)}#panel{right:4vw;top:50%;width:92vw;max-height:76vh;overflow:auto;padding:22px 20px}.welcome{max-height:80vh;overflow:auto}.controls{font-size:8px}#hint{display:none}.corner{bottom:max(12px,env(safe-area-inset-bottom))}.corner.left{bottom:165px}.corner.right{bottom:165px}}
