@@ -178,7 +178,8 @@ export function createIbcConsole() {
   $('ic-hose-tank').addEventListener('click',connectTank);
   $('ic-start-pump').addEventListener('click',startPump);
   $('ic-quarantine').addEventListener('click',()=>selectTank('quarantine'));
-  $('ic-close').addEventListener('click',close);\n  $('ic-restart').addEventListener('click',()=>newBatch());
+  $('ic-close').addEventListener('click',close);
+  $('ic-restart').addEventListener('click',()=>newBatch());
   function openConsole(){if(!open){if(!grid.length&&completed<200&&lives>0)newBatch();open=true;root.classList.add('open');}}
   function close(){open=false;root.classList.remove('open');if(timer){clearInterval(timer);timer=null;transfer=null;$('ic-impeller').classList.remove('running');}}
   function isOpen(){return open;}
