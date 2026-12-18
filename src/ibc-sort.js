@@ -255,7 +255,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
       if(hovered.kind!=='ibc'){say('Сначала выбери один из IBC на площадке.');return true;}
       current=hovered.ibc;
       phase='tank';
-      setStage('ШАГ 1 / 3 · ВЫБОР ЁМКОСТИ', 'Изучи карточку IBC, затем наведи прицел на подходящую приёмную ёмкость и нажми E.');
+      setStage('ШАГ 1 / 4 · ВЫБОР ЁМКОСТИ', 'Изучи карточку IBC, затем наведи прицел на подходящую приёмную ёмкость и нажми E.');
       say('IBC выбран. Определи сырьё по свойствам и выбери соответствующую ёмкость. Запах не используй.');
       return true;
     }
