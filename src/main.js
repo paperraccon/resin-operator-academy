@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { initTheory } from './theory.js';
+import './mission.js';
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
