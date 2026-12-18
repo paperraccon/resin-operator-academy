@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111a20">
+  <title>Resin Operator Academy — Reactor Hall</title>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><span class="mark">RO</span><div><b>RESIN OPERATOR</b><small>ACADEMY · TRAINING SIMULATOR</small></div></div>
+      <div class="status"><i></i> УЧЕБНЫЙ РЕЖИМ <span>│</span> РЕАКТОРНЫЙ ЦЕХ</div>
+      <button id="quality" class="quality">ГРАФИКА: СРЕДНЯЯ</button>
+    </header>
+    <div id="crosshair"><i></i><b></b></div>
+    <div id="hint">WASD — движение <span>•</span> мышь — обзор <span>•</span> E — осмотреть <span>•</span> ESC — курсор</div>
+    <div id="target"></div>
+    <section id="welcome" class="glass welcome">
+      <small class="eyebrow">ОБУЧАЮЩИЙ 3D-СИМУЛЯТОР · ЗОНА 01</small>
+      <h1>Реакторный<br><em>цех</em></h1>
+      <p>Осмотрите производственную зону, изучите компоновку установки и познакомьтесь с основными узлами оборудования.</p>
+      <button id="enter">ВОЙТИ В ЦЕХ <span>→</span></button>
+      <small class="controls">WASD — перемещение · Мышь — осмотр · E — взаимодействие</small>
+    </section>
+    <aside id="panel" class="glass hidden">
+      <button id="close" aria-label="Закрыть">×</button>
+      <small class="eyebrow">КАРТОЧКА ОБОРУДОВАНИЯ</small>
+      <h2 id="item-title">Реактор R-101</h2>
+      <div id="item-type" class="item-type"></div>
+      <p id="item-description"></p>
+      <div class="meta"><div><small>СОСТОЯНИЕ</small><b>Учебный объект</b></div><div><small>ID ОБЪЕКТА</small><b id="item-id"></b></div></div>
+      <div class="notice">Параметры и компоновка условные. Это визуальная учебная модель, не инструкция по управлению реальным производством.</div>
+    </aside>
+    <div class="corner left"><b>⌖ &nbsp; ЗОНА 01</b><small>РЕАКТОРНАЯ УСТАНОВКА</small></div>
+    <div class="corner right"><b id="count">0</b><small>ОБЪЕКТОВ ДЛЯ ОСМОТРА</small></div>
+    <div id="loading">ПОДГОТОВКА ПРОИЗВОДСТВЕННОЙ ЗОНЫ…</div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
