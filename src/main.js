@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
+import { initTheory } from './theory.js';
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
@@ -94,9 +95,12 @@ function showInfo(d){document.querySelector('#item-title').textContent=d.title;d
 function pick(){raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
 function interact(){if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
 const mainMenu=document.querySelector('#main-menu');
+const theoryScreen=document.querySelector('#theory-screen');
+initTheory();
+document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
 document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
-backMenu.addEventListener('click',()=>{document.exitPointerLock?.();panel.classList.add('hidden');welcome.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none'});
+backMenu.addEventListener('click',()=>{document.exitPointerLock?.();panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none'});
 document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';renderer.domElement.requestPointerLock?.()});
 document.querySelector('#close').addEventListener('click',()=>panel.classList.add('hidden'));
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;crosshair.style.opacity=locked?'1':'0'});
