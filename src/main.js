@@ -1,0 +1,108 @@
+import * as THREE from 'three';
+import './style.css';
+
+// Procedural geometry keeps the first prototype lightweight: no large model downloads.
+const app=document.querySelector('#app');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9aa8aa);
+scene.fog=new THREE.Fog(0x9aa8aa,30,85);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,120);
+camera.position.set(0,1.68,13);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+app.insertBefore(renderer.domElement,app.firstChild);
+
+const material=(color,metalness=0,roughness=.6)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
+const M={concrete:material(0x606a6b,.12,.9),steel:material(0x9ba7a8,.82,.28),dark:material(0x303d42,.72,.4),paint:material(0x657d83,.55,.4),yellow:material(0xd5a13e,.25,.48),blue:material(0x557c89,.45,.36),orange:material(0xb8753b,.38,.42),white:material(0xd6dedc,.12,.55),black:material(0x171f22,.25,.55)};
+scene.add(new THREE.HemisphereLight(0xdce9ed,0x384347,1.35));
+const sun=new THREE.DirectionalLight(0xffe6c6,2.1);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-28;sun.shadow.camera.right=28;sun.shadow.camera.top=28;sun.shadow.camera.bottom=-28;scene.add(sun);
+const fill=new THREE.DirectionalLight(0xb4d5e0,.8);fill.position.set(15,12,-15);scene.add(fill);
+for(const [x,z,power] of [[-10,-7,48],[0,-7,55],[10,-7,48],[-10,8,35],[10,8,35]]){const l=new THREE.PointLight(0xffdfb1,power,18,2);l.position.set(x,7.2,z);scene.add(l)}
+
+function box(parent,name,size,pos,mat,shadow=true){const o=new THREE.Mesh(new THREE.BoxGeometry(...size),mat);o.name=name;o.position.set(...pos);o.castShadow=shadow;o.receiveShadow=shadow;parent.add(o);return o}
+function cyl(parent,name,rt,rb,h,pos,mat,segments=24,rot=[0,0,0]){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);o.name=name;o.position.set(...pos);o.rotation.set(...rot);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function pipe(parent,pts,r,mat){const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const o=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(12,pts.length*7),r,7,false),mat);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function plate(parent,text,pos){const c=document.createElement('canvas');c.width=384;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#18252b';ctx.fillRect(0,0,384,96);ctx.strokeStyle='#d5a35e';ctx.lineWidth=4;ctx.strokeRect(3,3,378,90);ctx.fillStyle='#f0eee7';ctx.font='bold 40px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,192,50);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const o=new THREE.Mesh(new THREE.PlaneGeometry(1.05,.26),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));o.position.set(...pos);parent.add(o)}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(52,42),M.concrete);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(52,52,0x899496,0x707b7d);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.16;scene.add(grid);
+
+const inspectables=[];
+function register(hit,data){hit.userData.inspect=data;inspectables.push(hit)}
+function makeReactor(x,z,id){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ cyl(g,'reactor shell',1.22,1.22,3.25,[0,3.02,0],M.steel,40);
+ const top=new THREE.Mesh(new THREE.SphereGeometry(1.22,28,12,0,Math.PI*2,0,Math.PI/2),M.steel);top.position.y=4.645;top.castShadow=true;g.add(top);
+ const bottom=new THREE.Mesh(new THREE.SphereGeometry(1.22,28,12,0,Math.PI*2,Math.PI/2,Math.PI/2),M.steel);bottom.position.y=1.395;g.add(bottom);
+ cyl(g,'drive neck',.27,.27,.5,[0,5.25,0],M.dark);
+ cyl(g,'agitator motor',.36,.36,.68,[0,5.82,0],M.paint);
+ cyl(g,'motor cap',.2,.2,.12,[0,6.22,0],M.dark);
+ for(const y of [1.65,4.45]){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.23,.04,7,40),M.dark);ring.rotation.x=Math.PI/2;ring.position.y=y;g.add(ring)}
+ cyl(g,'sight glass frame',.15,.15,.1,[0,3.05,1.23],M.dark,20,[Math.PI/2,0,0]);
+ const sight=cyl(g,'sight glass',.095,.095,.105,[0,3.05,1.29],new THREE.MeshPhysicalMaterial({color:0x9ac4c8,transparent:true,opacity:.45,roughness:.12}),20,[Math.PI/2,0,0]);
+ for(let a=0;a<4;a++){const ang=a*Math.PI/2;box(g,'support leg',[.17,1.05,.17],[Math.cos(ang)*.86,.62,Math.sin(ang)*.86],M.dark);box(g,'foot plate',[.38,.12,.38],[Math.cos(ang)*.86,.08,Math.sin(ang)*.86],M.black)}
+ pipe(g,[[1.18,4.5,0],[1.55,4.5,0],[1.55,5.5,0],[2.25,5.5,0]],.085,M.blue);
+ pipe(g,[[-1.18,2.15,0],[-1.6,2.15,0],[-1.6,1.1,0],[-2.2,1.1,0]],.095,M.orange);
+ plate(g,id,[0,4.0,1.24]);
+ const hit=box(g,'inspect target',[2.7,5.8,2.7],[0,3.1,0],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);register(hit,{title:'Реактор '+id,type:'РЕАКТОР ПЕРИОДИЧЕСКОГО ДЕЙСТВИЯ',id,description:'Вертикальный аппарат с верхним приводом, теплообменной рубашкой, опорами, смотровым элементом и технологическими патрубками. Геометрия предназначена для знакомства с внешней компоновкой.'})
+}
+makeReactor(-6,-3,'R-101');makeReactor(1,-3,'R-102');
+
+function makeTank(x,z,id){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cyl(g,'storage vessel',.8,.8,2.55,[0,1.55,0],M.paint,32);const dome=new THREE.Mesh(new THREE.SphereGeometry(.8,24,12,0,Math.PI*2,0,Math.PI/2),M.paint);dome.position.y=2.825;g.add(dome);cyl(g,'tank neck',.16,.16,.3,[0,3.1,0],M.dark);for(let a=0;a<3;a++){const q=a*Math.PI*2/3;box(g,'tank support',[.14,.6,.14],[Math.cos(q)*.55,.3,Math.sin(q)*.55],M.dark)}pipe(g,[[.75,.9,0],[1.1,.9,0],[1.1,.3,0],[1.7,.3,0]],.055,M.blue);plate(g,id,[0,2.0,.81]);const hit=box(g,'tank target',[1.9,3.7,1.9],[0,1.6,0],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);register(hit,{title:'Ёмкость '+id,type:'ЁМКОСТЬ ХРАНЕНИЯ',id,description:'Вертикальная учебная ёмкость с опорами, верхним патрубком и условной обвязкой. Показана для ориентации в производственной зоне.'})}
+makeTank(8,-5,'V-201');makeTank(11,-5,'V-202');
+
+function makePump(x,z,id){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(g,'pump skid',[2,.2,1],[0,.16,0],M.dark);box(g,'electric motor',[.72,.68,.62],[-.45,.58,0],M.paint);cyl(g,'fan cover',.25,.25,.07,[-.45,.58,.33],M.black,20,[Math.PI/2,0,0]);cyl(g,'pump housing',.38,.38,.48,[.43,.58,0],M.steel,28,[0,0,Math.PI/2]);cyl(g,'flange',.27,.27,.1,[.7,.58,0],M.dark,20,[0,0,Math.PI/2]);pipe(g,[[-.45,.92,0],[-.45,1.25,0],[.45,1.25,0],[.45,.95,0]],.05,M.orange);plate(g,id,[0,1.1,.49]);const hit=box(g,'pump target',[2,1.6,1.5],[0,.8,0],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);register(hit,{title:'Насос '+id,type:'НАСОСНЫЙ АГРЕГАТ',id,description:'Учебная модель насосного агрегата: электродвигатель, корпус насоса, фланцевое соединение и короткий участок обвязки.'})}
+makePump(-5,5,'P-301');makePump(1,5,'P-302');
+
+function buildHall(){
+ box(scene,'rear wall',[52,10,.35],[0,5,-18],material(0x48565a,.1,.9),false);
+ box(scene,'left wall',[.35,10,36],[-26,5,0],material(0x4b595c,.1,.9),false);
+ for(const x of [-23,-15,-7,1,9,17,25])for(const z of [-15,-5,5,15]){box(scene,'steel column',[.24,9,.24],[x,4.5,z],M.dark);box(scene,'column base',[.52,.16,.52],[x,.08,z],M.black)}
+ for(const z of [-15,-5,5,15]){box(scene,'roof beam',[52,.22,.28],[0,9.1,z],M.dark);for(let x=-24;x<=24;x+=4)box(scene,'roof brace',[.14,.6,.14],[x,8.65,z],M.paint)}
+ box(scene,'service platform',[17,.2,2.2],[-2,4.2,-3],M.dark);
+ for(let x=-10;x<=6;x+=2)box(scene,'safety rail post',[.08,1,.08],[x,4.8,-4.05],M.yellow);
+ box(scene,'safety handrail',[16.2,.07,.07],[-2,5.3,-4.05],M.yellow);
+ for(let i=0;i<8;i++)box(scene,'stair tread',[1,.12,.34],[7.1,.28+i*.45,-1.7-i*.23],M.dark);
+ pipe(scene,[[6.6,.2,-1.7],[6.6,4.4,-3.6]],.04,M.yellow);pipe(scene,[[7.7,.2,-1.7],[7.7,4.4,-3.6]],.04,M.yellow);
+ for(const z of [-11,0,10]){box(scene,'rack post',[.16,4.5,.16],[-13,2.25,z],M.dark);box(scene,'rack post',[.16,4.5,.16],[14,2.25,z],M.dark);box(scene,'rack beam',[27,.14,.18],[.5,4.45,z],M.dark)}
+}
+buildHall();
+pipe(scene,[[-24,7.5,-11],[-12,7.5,-11],[0,7.5,-11],[12,7.5,-11],[24,7.5,-11]],.11,M.blue);
+pipe(scene,[[-24,7.05,-10.4],[-12,7.05,-10.4],[0,7.05,-10.4],[12,7.05,-10.4],[24,7.05,-10.4]],.085,M.orange);
+pipe(scene,[[-13,4.8,0],[-13,6.5,0],[-4,6.5,0],[5,6.5,0],[14,6.5,0]],.1,M.steel);
+pipe(scene,[[14,6.5,0],[14,5.8,-5],[14,4.8,-5]],.1,M.blue);
+
+function valve(x,y,z,id){const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);cyl(g,'valve body',.16,.16,.36,[0,0,0],M.yellow,18,[Math.PI/2,0,0]);cyl(g,'valve stem',.035,.035,.35,[0,.25,0],M.dark,10);const wheel=new THREE.Mesh(new THREE.TorusGeometry(.21,.03,7,20),M.yellow);wheel.position.y=.48;g.add(wheel);box(g,'wheel spoke',[.38,.03,.03],[0,.48,0],M.yellow);const hit=box(g,'valve target',[.8,1,.7],[0,.22,0],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);register(hit,{title:'Клапан '+id,type:'ЗАПОРНАЯ АРМАТУРА',id,description:'Визуальная модель запорной арматуры с корпусом, штоком и маховиком. В этой версии открывается только справочная карточка.'})}
+valve(-10,6.8,-11,'HV-11');valve(5,6.8,-11,'HV-12');valve(14,6.1,0,'HV-21');
+
+function gauge(x,y,z,id){const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);cyl(g,'gauge case',.26,.26,.12,[0,0,0],M.dark,24,[Math.PI/2,0,0]);cyl(g,'gauge dial',.22,.22,.125,[0,0,.07],M.white,24,[Math.PI/2,0,0]);const needle=box(g,'gauge needle',[.015,.17,.015],[0,.035,.15],material(0xb84d3e),false);needle.rotation.z=-.42;plate(g,id,[0,-.45,.04]);const hit=box(g,'gauge target',[.8,.9,.55],[0,-.05,0],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);register(hit,{title:'Манометр '+id,type:'КОНТРОЛЬНО-ИЗМЕРИТЕЛЬНЫЙ ПРИБОР',id,description:'Условный аналоговый индикатор. Шкала не отображает реальное давление и не предназначена для производственных решений.'})}
+gauge(-8,3.2,-1,'PI-101');gauge(3,3.2,-1,'PI-102');
+for(const x of [-18,-8,2,12,22])for(const z of [-14,-4,6,14]){box(scene,'lamp housing',[1.1,.14,.35],[x,8.65,z],M.black,false);box(scene,'lamp diffuser',[.95,.025,.25],[x,8.55,z],material(0xe8d8b8,0,.25),false)}
+for(let i=0;i<4;i++){const x=17+i*1.25;box(scene,'control cabinet',[.85,1.9,.58],[x,1.05,8],M.paint);box(scene,'cabinet door',[.75,1.72,.035],[x,1.05,7.69],M.dark);for(let j=0;j<3;j++)cyl(scene,'status light',.045,.045,.035,[x-.2+j*.2,1.65,7.65],material(j===1?0x7bbd8c:0xd4a15b),12,[Math.PI/2,0,0])}
+const cabinetHit=box(scene,'cabinet target',[5,2.7,1.4],[19,1.35,8],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);register(cabinetHit,{title:'Шкаф местного управления',type:'ЭЛЕКТРОТЕХНИЧЕСКОЕ ОБОРУДОВАНИЕ',id:'MCC-01',description:'Группа шкафов с условными индикаторами. Модель служит для визуального знакомства с локальным оборудованием и не связана с реальной системой управления.'});
+
+document.querySelector('#count').textContent=inspectables.length;
+const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0),keys={};
+let yaw=0,pitch=0,locked=false,selected=null;
+const panel=document.querySelector('#panel'),welcome=document.querySelector('#welcome'),crosshair=document.querySelector('#crosshair'),target=document.querySelector('#target');
+function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
+function pick(){raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
+function interact(){if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
+document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';renderer.domElement.requestPointerLock?.()});
+document.querySelector('#close').addEventListener('click',()=>panel.classList.add('hidden'));
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;crosshair.style.opacity=locked?'1':'0'});
+document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact()});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(welcome.style.display==='none'&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
+let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;dir.normalize();const speed=keys.ShiftLeft?5:3;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-23,23);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-16,16);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35))});
+setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
