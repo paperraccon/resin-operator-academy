@@ -4,19 +4,36 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#111a20">
-  <title>Resin Operator Academy — Reactor Hall</title>
+  <title>Resin Operator Academy</title>
 </head>
 <body>
   <div id="app">
     <header class="topbar">
       <div class="brand"><span class="mark">RO</span><div><b>RESIN OPERATOR</b><small>ACADEMY · TRAINING SIMULATOR</small></div></div>
-      <div class="status"><i></i> УЧЕБНЫЙ РЕЖИМ <span>│</span> РЕАКТОРНЫЙ ЦЕХ</div>
-      <button id="quality" class="quality">ГРАФИКА: СРЕДНЯЯ</button>
+      <div class="status"><i></i> УЧЕБНЫЙ РЕЖИМ <span>│</span> RESIN OPERATOR ACADEMY</div>
+      <div class="top-actions"><button id="back-menu" class="quality" style="display:none">← МЕНЮ</button><button id="quality" class="quality">ГРАФИКА: СРЕДНЯЯ</button></div>
     </header>
     <div id="crosshair"><i></i><b></b></div>
     <div id="hint">WASD — движение <span>•</span> мышь — обзор <span>•</span> E — осмотреть <span>•</span> ESC — курсор</div>
     <div id="target"></div>
-    <section id="welcome" class="glass welcome">
+
+    <section id="main-menu" class="main-menu">
+      <div class="menu-copy">
+        <small class="eyebrow">ЦИФРОВАЯ АКАДЕМИЯ · ВЕРСИЯ 0.1</small>
+        <h1>Resin Operator<br><em>Academy</em></h1>
+        <p>Учись. Исследуй. Становись увереннее в производственной среде.</p>
+      </div>
+      <div class="menu-grid">
+        <button class="menu-card active" id="open-workshop"><span class="card-number">01 / ПРАКТИКА</span><b>3D-тренажёр</b><small>Исследуй реакторный цех и изучай оборудование</small><span class="card-action">ОТКРЫТЬ ЦЕХ ↗</span></button>
+        <div class="menu-card locked"><span class="card-number">02 / ЗНАНИЯ</span><b>Теория</b><small>Учебник по оборудованию, материалам и безопасности</small><span class="card-action">В РАЗРАБОТКЕ</span></div>
+        <div class="menu-card locked"><span class="card-number">03 / ПРОВЕРКА</span><b>Тестирование</b><small>Вопросы, уровни и проверка знаний</small><span class="card-action">В РАЗРАБОТКЕ</span></div>
+        <div class="menu-card locked"><span class="card-number">04 / ИГРА</span><b>Испытание</b><small>Игровые задания и тренировка внимательности</small><span class="card-action">В РАЗРАБОТКЕ</span></div>
+        <div class="menu-card locked"><span class="card-number">05 / РЕЗУЛЬТАТЫ</span><b>Статистика</b><small>История занятий и личный прогресс</small><span class="card-action">В РАЗРАБОТКЕ</span></div>
+      </div>
+      <div class="menu-footer"><span>УЧЕБНАЯ СРЕДА · НЕ ПОДКЛЮЧЕНА К РЕАЛЬНОМУ ОБОРУДОВАНИЮ</span><span>ULTRADECOR · TRAINING CONCEPT</span></div>
+    </section>
+
+    <section id="welcome" class="glass welcome" style="display:none">
       <small class="eyebrow">ОБУЧАЮЩИЙ 3D-СИМУЛЯТОР · ЗОНА 01</small>
       <h1>Реакторный<br><em>цех</em></h1>
       <p>Осмотрите производственную зону, изучите компоновку установки и познакомьтесь с основными узлами оборудования.</p>
