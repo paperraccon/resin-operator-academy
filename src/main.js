@@ -93,6 +93,10 @@ const panel=document.querySelector('#panel'),welcome=document.querySelector('#we
 function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
 function pick(){raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
 function interact(){if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
+const mainMenu=document.querySelector('#main-menu');
+const backMenu=document.querySelector('#back-menu');
+document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
+backMenu.addEventListener('click',()=>{document.exitPointerLock?.();panel.classList.add('hidden');welcome.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none'});
 document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';renderer.domElement.requestPointerLock?.()});
 document.querySelector('#close').addEventListener('click',()=>panel.classList.add('hidden'));
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;crosshair.style.opacity=locked?'1':'0'});
