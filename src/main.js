@@ -3,6 +3,7 @@ import './style.css';
 import { initTheory } from './theory.js';
 import './mission.js';
 import { createPlant } from './plant.js';
+import { createIbcSorting } from './ibc-sort.js';
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
@@ -93,12 +94,13 @@ createPlant(scene,THREE,M,{box,cyl,pipe,plate});
 document.querySelector('#count').textContent=inspectables.length;
 const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0),keys={};
 let yaw=0,pitch=0,locked=false,selected=null;
+const ibcSorting=createIbcSorting(scene,THREE,camera,{box,cyl,pipe});
 const touchDevice=window.matchMedia('(pointer: coarse)').matches;
 let workshopActive=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0;
 const panel=document.querySelector('#panel'),welcome=document.querySelector('#welcome'),crosshair=document.querySelector('#crosshair'),target=document.querySelector('#target');
 function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
-function pick(){raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
-function interact(){if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
+function pick(){if(ibcSorting.getActive()){const hit=ibcSorting.pick(raycaster,center);selected=null;target.textContent=hit?.title||'';target.style.opacity=hit?'1':'0';return}raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
+function interact(){if(ibcSorting.getActive()){ibcSorting.interact();return}if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
 
 const mainMenu=document.querySelector('#main-menu');
 const theoryScreen=document.querySelector('#theory-screen');
@@ -106,7 +108,8 @@ initTheory();
 document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
 document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
-backMenu.addEventListener('click',()=>{document.exitPointerLock?.();workshopActive=false;document.querySelector('#touch-controls').classList.remove('visible');moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none'});
+document.querySelector('#open-ibc-sort').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='none';theoryScreen.style.display='none';backMenu.style.display='inline-block';workshopActive=true;yaw=Math.PI;pitch=0;camera.position.set(-18,1.68,9);ibcSorting.start();if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1';document.querySelector('#touch-interact').textContent='ВЗАИМОДЕЙСТВОВАТЬ'}});
+backMenu.addEventListener('click',()=>{document.exitPointerLock?.();ibcSorting.stop();workshopActive=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
 document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';workshopActive=true;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}});
 document.querySelector('#close').addEventListener('click',()=>{panel.classList.add('hidden')});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(!touchDevice)crosshair.style.opacity=locked?'1':'0'});
@@ -130,7 +133,7 @@ if(touchDevice){
 }
 let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked||(touchDevice&&workshopActive)){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const speed=keys.ShiftLeft?5:3;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-80,80);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-62,62);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);ibcSorting.update(dt);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked||(touchDevice&&workshopActive)){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const speed=keys.ShiftLeft?5:3;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-80,80);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-62,62);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
