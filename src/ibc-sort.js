@@ -17,6 +17,12 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
 
   const hitTargets = [];
   const slots = [];
+  const cageGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.05,1.15,1.05));
+  const cageMaterial = new THREE.LineBasicMaterial({color:0xadb8b7});
+  const bodyGeometry = new THREE.BoxGeometry(.91,1.0,.91);
+  const topGeometry = new THREE.BoxGeometry(.91,.08,.91);
+  const palletGeometry = new THREE.BoxGeometry(1.16,.16,1.16);
+  const hitGeometry = new THREE.BoxGeometry(1.6,2.1,1.6);
   const tanks = new Map();
   const uiStyle = document.createElement('style');
   uiStyle.textContent = `
@@ -60,6 +66,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
   let hose = null;
   let messageTimer = 0;
   let targetPump = null;
+  let hasStarted = false;
   let lastHoverId = '';
 
   const say = (text) => {
@@ -130,24 +137,12 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
     const title = makeTextPlane('ПЛОЩАДКА СОРТИРОВКИ IBC',5.8,.52);
     title.position.set(-15,4.8,24.8); root.add(title);
 
-    const cageGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.05,1.15,1.05));
-    const cageMaterial = new THREE.LineBasicMaterial({color:0xadb8b7});
-    const bodyGeometry = new THREE.BoxGeometry(.91,1.0,.91);
-    const topGeometry = new THREE.BoxGeometry(.91,.08,.91);
-    const palletGeometry = new THREE.BoxGeometry(1.16,.16,1.16);
-    const hitGeometry = new THREE.BoxGeometry(1.6,2.1,1.6);
-
-    const shuffled = [];
-    for(let i=0;i<200;i++) shuffled.push({id:'IBC-'+String(i+1).padStart(3,'0'),materialId:rawMaterials[i%rawMaterials.length].id});
-    for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
-    queue = shuffled.slice();
     for(let i=0;i<64;i++){
       const row=Math.floor(i/8), col=i%8;
       const pos=new THREE.Vector3(-25+col*2.7,.0,28+row*2.7);
-      const slot={index:i,position:pos,group:null,ibc:null};
-      slots.push(slot);
-      spawnIbc(slot,queue.shift(),cageGeometry,cageMaterial,bodyGeometry,topGeometry,palletGeometry,hitGeometry);
+      slots.push({index:i,position:pos,group:null,ibc:null});
     }
+    resetIbcSlots();
 
     // Sixteen receiving tanks, one per named material, plus a quarantine station.
     rawMaterials.forEach((item,index)=>{
@@ -177,6 +172,28 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
     const pHit=box(pumpGroup,'pump target',[2.8,2,2],[0,.9,0],hitMat,false);
     pHit.userData.sortTarget={kind:'pump',name:'УЧЕБНЫЙ НАСОС',group:pumpGroup}; hitTargets.push(pHit);
     targetPump=pumpGroup;
+  }
+
+  function disposeIbcGroup(group) {
+    group?.traverse(object => {
+      const mat = object.material;
+      if (mat?.map) { mat.map.dispose(); mat.dispose(); }
+    });
+  }
+
+  function resetIbcSlots() {
+    const shuffled = [];
+    for(let i=0;i<200;i++) shuffled.push({id:'IBC-'+String(i+1).padStart(3,'0'),materialId:rawMaterials[i%rawMaterials.length].id});
+    for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+    queue = shuffled.slice();
+    for(const slot of slots) {
+      if(slot.group){root.remove(slot.group);disposeIbcGroup(slot.group);}
+      slot.group=null; slot.ibc=null;
+    }
+    for(let i=hitTargets.length-1;i>=0;i--) {
+      if(hitTargets[i].userData.sortTarget?.kind==='ibc') hitTargets.splice(i,1);
+    }
+    for(const slot of slots) spawnIbc(slot,queue.shift(),cageGeometry,cageMaterial,bodyGeometry,topGeometry,palletGeometry,hitGeometry);
   }
 
   function spawnIbc(slot,data,cageGeometry,cageMaterial,bodyGeometry,topGeometry,palletGeometry,hitGeometry) {
@@ -277,6 +294,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
     }
     const slot=current.slot;
     root.remove(current.group);
+    disposeIbcGroup(current.group);
     for(let i=hitTargets.length-1;i>=0;i--){
       if(hitTargets[i].userData.sortTarget?.kind==='ibc'&&hitTargets[i].userData.sortTarget.ibc===current) hitTargets.splice(i,1);
     }
@@ -285,9 +303,7 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
     removeHose();
     const next=queue.shift();
     if(next){
-      const cageGeometry=new THREE.EdgesGeometry(new THREE.BoxGeometry(1.05,1.15,1.05));
-      const cageMaterial=new THREE.LineBasicMaterial({color:0xadb8b7});
-      spawnIbc(slot,next,cageGeometry,cageMaterial,new THREE.BoxGeometry(.91,1.0,.91),new THREE.BoxGeometry(.91,.08,.91),new THREE.BoxGeometry(1.16,.16,1.16),new THREE.BoxGeometry(1.6,2.1,1.6));
+      spawnIbc(slot,next,cageGeometry,cageMaterial,bodyGeometry,topGeometry,palletGeometry,hitGeometry);
     } else {
       slot.ibc=null; slot.group=null;
     }
@@ -308,6 +324,8 @@ export function createIbcSorting(scene, THREE, camera, helpers) {
   }
 
   function start() {
+    if(hasStarted) resetIbcSlots();
+    hasStarted=true;
     active=true; root.visible=true; completed=0; errors=0; current=null; hovered=null; phase='inspect'; transferTimer=0;
     status.style.display='block'; hud.style.display='none'; message.style.display='none';
     setStage('СОРТИРОВКА IBC · 0 / 200','На площадке 64 IBC. Осмотри контейнер, определи сырьё, выбери ёмкость, подключи шланг и запусти учебный насос.');
