@@ -56,5 +56,8 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Resin Operator Academy"
     }
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
