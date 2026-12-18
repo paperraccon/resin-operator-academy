@@ -27,7 +27,7 @@ export function createIbcConsole() {
   #ic-tanks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:100%;overflow:auto}
   .ic-tank{background:#142128;border:1px solid #506067;color:#e9eeee;padding:7px 5px;min-height:54px;text-align:left;cursor:pointer;font-size:10px}
   .ic-tank:before{content:'▥';display:block;color:#d8a963;font-size:15px;margin-bottom:3px}
-  .ic-tank.selected{border:2px solid #e5b875;background:#2c302a}
+  .ic-tank.selected{border:2px solid #e5b875;background:#2c302a}\n  .ic-tank small{display:block;color:#9eafb1;font-size:8px;margin-top:4px}
   .ic-tank:disabled{opacity:.35;cursor:not-allowed}
   .ic-quarantine{background:#392c22;border-color:#bb8b51}
   .ic-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
@@ -60,7 +60,7 @@ export function createIbcConsole() {
 
   const $ = id => root.querySelector('#' + id);
   const palette = ['#d7c7a6','#a8c9d4','#c7c3a9','#c9d4d7','#d6c6a9','#b8cbd0','#d3c4a4','#c7d2c9','#b8c9d2','#d7d1bb','#d3c7b1','#c4cbd0','#d6c9b4','#b9d2c8','#d9c99f','#c4d2e0'];
-  let queue = [], grid = [], selectedIndex = -1, selectedTank = null;
+  let queue = [], grid = [], selectedIndex = -1, selectedTank = null;\n  const tankLevels = new Map(rawMaterials.map(item => [item.id, 0]));
   let completed = 0, score = 0, streak = 0, lives = 3, best = 0, transfer = null;
   let hoseIbc = false, hoseTank = false, open = false, timer = null;
   try { best = Number(localStorage.getItem('roa-ibc-best') || 0); } catch {}
@@ -108,7 +108,7 @@ export function createIbcConsole() {
     const el=$('ic-tanks');el.replaceChildren();
     rawMaterials.forEach(item=>{
       const b=document.createElement('button');b.className='ic-tank'+(selectedTank===item.id?' selected':'');b.textContent=item.name;
-      b.addEventListener('click',()=>selectTank(item.id));el.append(b);
+      b.addEventListener('click',()=>selectTank(item.id));\n      const level=document.createElement('small');level.textContent='Заполнение '+Math.round((tankLevels.get(item.id)||0)*100)+'%';b.append(level);el.append(b);
     });
     $('ic-quarantine').classList.toggle('selected',selectedTank==='quarantine');
   }
@@ -117,7 +117,7 @@ export function createIbcConsole() {
     selectedIndex=i; selectedTank=null; resetConnections();
     const ibc=grid[i], item=rawMaterialById[ibc.materialId];
     $('ic-current').textContent='АНАЛИЗАТОР · '+ibc.id;
-    const rows=[['pH',fmt(item.properties.ph)],['Плотность',fmt(item.properties.density)],['Вязкость',fmt(item.properties.viscosity)],['Цвет',item.properties.color||'Нет подтверждённых данных']];
+    const rows=[['pH',fmt(item.properties.ph)],['Плотность',fmt(item.properties.density)],['Вязкость',fmt(item.properties.viscosity)],['Цвет',item.properties.color||'Нет подтверждённых данных'],['Запах','Не использовать для идентификации']];
     const el=$('ic-props');el.replaceChildren();
     rows.forEach(([label,value])=>{const d=document.createElement('div');d.className='ic-prop';const s=document.createElement('small');s.textContent=label.toUpperCase();const b=document.createElement('b');b.textContent=value;d.append(s,b);el.append(d)});
     $('ic-note').textContent=item.status==='needs-product-identity'?'Недостаточно данных для надёжной идентификации. Правильное решение — карантин.':(rawMaterialSourceStatus[item.status]||'Справочные данные')+'. '+(item.notes||'Сверь марку и условия измерения. ')+' Запах не использовать.';
