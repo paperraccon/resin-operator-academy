@@ -93,7 +93,7 @@ let yaw=0,pitch=0,locked=false,selected=null;
 const panel=document.querySelector('#panel'),welcome=document.querySelector('#welcome'),crosshair=document.querySelector('#crosshair'),target=document.querySelector('#target');
 function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
 function pick(){raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
-function interact(){if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
+function interact(){if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.();if(isTouchDevice)touchControls.style.display='none'}}
 
 const touchControls=document.querySelector('#touch-controls');
 const isTouchDevice=('ontouchstart' in window)||navigator.maxTouchPoints>0;
@@ -130,9 +130,9 @@ initTheory();
 document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
 document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
-backMenu.addEventListener('click',()=>{document.exitPointerLock?.();panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none'});
+backMenu.addEventListener('click',()=>{document.exitPointerLock?.();touchPlaying=false;touchControls.style.display='none';panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none'});
 document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';if(isTouchDevice){touchPlaying=true;touchControls.style.display='flex'}else{renderer.domElement.requestPointerLock?.()}});
-document.querySelector('#close').addEventListener('click',()=>panel.classList.add('hidden'));
+document.querySelector('#close').addEventListener('click',()=>{panel.classList.add('hidden');if(isTouchDevice&&touchPlaying)touchControls.style.display='flex'});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;crosshair.style.opacity=locked?'1':'0'});
 document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact()});
