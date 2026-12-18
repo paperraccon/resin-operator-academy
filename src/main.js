@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import './style.css';
 import { initTheory } from './theory.js';
 import './mission.js';
+import { createPlant } from './plant.js';
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9aa8aa);
-scene.fog=new THREE.Fog(0x9aa8aa,30,85);
-const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,120);
+scene.fog=new THREE.Fog(0x9aa8aa,65,220);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,280);
 camera.position.set(0,1.68,13);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);
@@ -23,7 +24,7 @@ app.insertBefore(renderer.domElement,app.firstChild);
 const material=(color,metalness=0,roughness=.6)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 const M={concrete:material(0x606a6b,.12,.9),steel:material(0x9ba7a8,.82,.28),dark:material(0x303d42,.72,.4),paint:material(0x657d83,.55,.4),yellow:material(0xd5a13e,.25,.48),blue:material(0x557c89,.45,.36),orange:material(0xb8753b,.38,.42),white:material(0xd6dedc,.12,.55),black:material(0x171f22,.25,.55)};
 scene.add(new THREE.HemisphereLight(0xdce9ed,0x384347,1.35));
-const sun=new THREE.DirectionalLight(0xffe6c6,2.1);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-28;sun.shadow.camera.right=28;sun.shadow.camera.top=28;sun.shadow.camera.bottom=-28;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe6c6,2.1);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
 const fill=new THREE.DirectionalLight(0xb4d5e0,.8);fill.position.set(15,12,-15);scene.add(fill);
 for(const [x,z,power] of [[-10,-7,48],[0,-7,55],[10,-7,48],[-10,8,35],[10,8,35]]){const l=new THREE.PointLight(0xffdfb1,power,18,2);l.position.set(x,7.2,z);scene.add(l)}
 
@@ -31,8 +32,8 @@ function box(parent,name,size,pos,mat,shadow=true){const o=new THREE.Mesh(new TH
 function cyl(parent,name,rt,rb,h,pos,mat,segments=24,rot=[0,0,0]){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);o.name=name;o.position.set(...pos);o.rotation.set(...rot);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function pipe(parent,pts,r,mat){const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const o=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(12,pts.length*7),r,7,false),mat);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function plate(parent,text,pos){const c=document.createElement('canvas');c.width=384;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#18252b';ctx.fillRect(0,0,384,96);ctx.strokeStyle='#d5a35e';ctx.lineWidth=4;ctx.strokeRect(3,3,378,90);ctx.fillStyle='#f0eee7';ctx.font='bold 40px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,192,50);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const o=new THREE.Mesh(new THREE.PlaneGeometry(1.05,.26),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));o.position.set(...pos);parent.add(o)}
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(52,42),M.concrete);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-const grid=new THREE.GridHelper(52,52,0x899496,0x707b7d);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.16;scene.add(grid);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(180,140),M.concrete);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(180,90,0x899496,0x707b7d);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.16;scene.add(grid);
 
 const inspectables=[];
 function register(hit,data){hit.userData.inspect=data;inspectables.push(hit)}
@@ -87,6 +88,7 @@ gauge(-8,3.2,-1,'PI-101');gauge(3,3.2,-1,'PI-102');
 for(const x of [-18,-8,2,12,22])for(const z of [-14,-4,6,14]){box(scene,'lamp housing',[1.1,.14,.35],[x,8.65,z],M.black,false);box(scene,'lamp diffuser',[.95,.025,.25],[x,8.55,z],material(0xe8d8b8,0,.25),false)}
 for(let i=0;i<4;i++){const x=17+i*1.25;box(scene,'control cabinet',[.85,1.9,.58],[x,1.05,8],M.paint);box(scene,'cabinet door',[.75,1.72,.035],[x,1.05,7.69],M.dark);for(let j=0;j<3;j++)cyl(scene,'status light',.045,.045,.035,[x-.2+j*.2,1.65,7.65],material(j===1?0x7bbd8c:0xd4a15b),12,[Math.PI/2,0,0])}
 const cabinetHit=box(scene,'cabinet target',[5,2.7,1.4],[19,1.35,8],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);register(cabinetHit,{title:'Шкаф местного управления',type:'ЭЛЕКТРОТЕХНИЧЕСКОЕ ОБОРУДОВАНИЕ',id:'MCC-01',description:'Группа шкафов с условными индикаторами. Модель служит для визуального знакомства с локальным оборудованием и не связана с реальной системой управления.'});
+createPlant(scene,THREE,M,{box,cyl,pipe,plate});
 
 document.querySelector('#count').textContent=inspectables.length;
 const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0),keys={};
@@ -128,7 +130,7 @@ if(touchDevice){
 }
 let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked||(touchDevice&&workshopActive)){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const speed=keys.ShiftLeft?5:3;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-23,23);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-16,16);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;if(locked||(touchDevice&&workshopActive)){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const speed=keys.ShiftLeft?5:3;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-dir.z*speed*dt);camera.position.addScaledVector(right,dir.x*speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-80,80);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-62,62);camera.position.y=1.68;pick()}else{selected=null;target.style.opacity='0'}renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
