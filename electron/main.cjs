@@ -85,7 +85,7 @@ function proxyApiRequest(req, res, requestUrl) {
     if (Array.isArray(responseHeaders['set-cookie'])) {
       // The session cookie is scoped to this loopback-only desktop origin.
       // Railway remains HTTPS; Secure is removed only on the local cookie copy.
-      responseHeaders['set-cookie'] = responseHeaders['set-cookie'].map(value => value.replace(/;\\s*Secure/ig, ''));
+      responseHeaders['set-cookie'] = responseHeaders['set-cookie'].map(value => value.replace(/;\s*Secure/ig, ''));
     }
     res.writeHead(upstreamRes.statusCode || 502, responseHeaders);
     upstreamRes.pipe(res);
@@ -187,7 +187,7 @@ function startLocalServer() {
         req.headers.origin !== localOrigin ||
         !req.headers.cookie
       ) {
-        socket.write('HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n');
+        socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         socket.destroy();
         return;
       }
