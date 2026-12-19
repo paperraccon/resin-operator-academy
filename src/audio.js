@@ -108,6 +108,6 @@ export function createAudioSystem(){
  document.addEventListener('pointerdown',()=>{unlock().then(()=>ui())},{capture:true});
  document.addEventListener('keydown',()=>{unlock()},{once:true});
  const controls=mountControls();
- function moveControlsToPause(){const card=document.querySelector('#pause-card');if(!card||!controls)return;card.append(controls.button,controls.panel)}
+ function moveControlsToPause(){const card=document.querySelector('#pause-card');if(!card||!controls)return;const graphics=document.querySelector('#graphics-options');if(graphics)graphics.after(controls.button,controls.panel);else card.append(controls.button,controls.panel)}
  return {unlock,ui,footstep,startHum,stopHum,speak,stopSpeech,moveControlsToPause};
 }
