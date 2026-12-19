@@ -11,6 +11,7 @@ import { initAuthGate } from './auth.js';
 import { initFriendSystem } from './friends.js';
 import { createAudioSystem } from './audio.js';
 import { createAssessment } from './assessment.js';
+import { createCityWorld } from './city-world.js';
 const audio=createAudioSystem();
 
 let currentProfile = null, friendSystem = null, progressReady = false;
@@ -411,7 +412,35 @@ document.querySelector('#open-challenge').addEventListener('click',()=>assessmen
 document.querySelector('#open-stats').addEventListener('click',()=>assessment.showStats());
 document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
-function startWorkshop(){if(workshopActive)return;audio.stopHum();audio.startHum('workshop');mainMenu.style.display='none';theoryScreen.style.display='none';welcome.style.display='none';backMenu.style.display='inline-block';workshopActive=true;friendSystem?.setVisible(!multiplayer.isOnlineMode()||multiplayer.isFriendSession());nextAmbientLineAt=performance.now()+180000+Math.random()*240000;player.visible=false;if(!multiplayer.isOnlineMode()&&savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-78,78),0,THREE.MathUtils.clamp(savedWorld.player.z,-60,60));player.rotation.y=Number(savedWorld.player.rotation)||0}else if(!multiplayer.isOnlineMode()){player.position.set(0,0,13)};player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}}
+let cityWorldPromise = null;
+function loadCityWorld() {
+ if (cityWorldPromise) return cityWorldPromise;
+ const notice = document.createElement('div');
+ notice.textContent = 'ЗАГРУЗКА КАРТЫ МОГИЛЁВА…';
+ notice.style.cssText = 'position:fixed;z-index:120;top:76px;left:50%;transform:translateX(-50%);padding:12px 18px;background:rgba(16,28,34,.94);border:1px solid rgba(214,165,94,.65);border-radius:8px;color:#eef2f0;font:600 12px Arial,sans-serif;letter-spacing:.08em;text-align:center;max-width:90vw;pointer-events:none';
+ app.appendChild(notice);
+ cityWorldPromise = createCityWorld(scene, THREE, {
+  url: '/maps/mogilev-city.geojson',
+  center: [30.350597, 53.876159],
+  excludeBuildingRadius: 115,
+  onProgress: progress => {
+   if (progress.complete) notice.textContent = 'КАРТА ГОРОДА ПОДКЛЮЧЕНА · ' + progress.buildings.toLocaleString('ru-RU') + ' ЗДАНИЙ · ' + progress.roads.toLocaleString('ru-RU') + ' УЧАСТКОВ ДОРОГ';
+   else notice.textContent = 'ЗАГРУЗКА КАРТЫ МОГИЛЁВА · ' + Math.round(progress.processed / progress.total * 100) + '%';
+  }
+ }).load().then(result => {
+  if (!result) throw new Error('Городская карта не была загружена.');
+  setTimeout(() => notice.remove(), 3500);
+  return result;
+ }).catch(error => {
+  console.error('Не удалось подключить карту Могилёва:', error);
+  notice.textContent = 'КАРТА ГОРОДА НЕ ЗАГРУЗИЛАСЬ · ПРОВЕРЬ ПОДКЛЮЧЕНИЕ';
+  setTimeout(() => notice.remove(), 5000);
+  cityWorldPromise = null;
+  return null;
+ });
+ return cityWorldPromise;
+}
+function startWorkshop(){if(workshopActive)return;audio.stopHum();audio.startHum('workshop');mainMenu.style.display='none';theoryScreen.style.display='none';welcome.style.display='none';backMenu.style.display='inline-block';workshopActive=true;void loadCityWorld();friendSystem?.setVisible(!multiplayer.isOnlineMode()||multiplayer.isFriendSession());nextAmbientLineAt=performance.now()+180000+Math.random()*240000;player.visible=false;if(!multiplayer.isOnlineMode()&&savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-78,78),0,THREE.MathUtils.clamp(savedWorld.player.z,-60,60));player.rotation.y=Number(savedWorld.player.rotation)||0}else if(!multiplayer.isOnlineMode()){player.position.set(0,0,13)};player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}}
 document.querySelector('#open-workshop').addEventListener('click',startWorkshop);
 document.addEventListener('pointerdown',()=>{if(!workshopActive)audio.startHum('menu')},{capture:true});
 
