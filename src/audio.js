@@ -2,7 +2,7 @@ export function createAudioSystem(){
  const defaults={master:.72,music:.38,effects:.72,voices:.9,muted:false};
  let settings={...defaults};try{settings={...settings,...JSON.parse(localStorage.getItem('roa-audio-settings')||'{}')}}catch{}
  let ctx=null,master=null,musicBus=null,effectsBus=null,voiceBus=null,plantNodes=[],menuNodes=[];
- let noiseBuffer=null,voices=[],voiceReady=false,lastSpeech=0,activeHum=null;
+ let noiseBuffer=null,voices=[],voiceReady=false,lastSpeech=0,activeHum=null,humStarting=null;
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
  const clamp=v=>Math.max(0,Math.min(1,Number(v)||0));
  function save(){try{localStorage.setItem('roa-audio-settings',JSON.stringify(settings))}catch{}applyVolumes()}
@@ -23,7 +23,15 @@ export function createAudioSystem(){
  function ui(){if(!ctx||ctx.state!=='running')return;tone(740,.055,.07,'triangle');tone(980,.045,.035,'sine')}
  function footstep(running=false){if(!ctx||ctx.state!=='running')return;const t=ctx.currentTime;const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=noiseBuffer;filter.type='lowpass';filter.frequency.value=running?420:300;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(running?.22:.16,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.16);src.connect(filter);filter.connect(g);g.connect(effectsBus);src.start(t);src.stop(t+.17);tone(running?92:72,.1,running?.12:.09,'sine',effectsBus,35)}
  function startHum(kind){
-  activeHum=kind;unlock().then(()=>{if(activeHum!==kind||!ctx||ctx.state!=='running')return;stopGroup(kind==='menu'?menuNodes:plantNodes);const group=kind==='menu'?menuNodes:plantNodes;
+  const group=kind==='menu'?menuNodes:plantNodes;
+  if(activeHum===kind&&(group.length>0||humStarting===kind))return;
+  activeHum=kind;humStarting=kind;
+  unlock().then(()=>{
+   if(activeHum!==kind){if(humStarting===kind)humStarting=null;return}
+   if(!ctx||ctx.state!=='running'){if(humStarting===kind)humStarting=null;return}
+   if(group.length>0){humStarting=null;return}
+   stopGroup(kind==='menu'?plantNodes:menuNodes);
+   humStarting=null;
    if(kind==='menu'){
     // Original chill electronic menu theme: warm pads, soft kick, rim/snare and muted plucks.
     const bpm=92,beat=60/bpm,bars=8,duration=bars*4*beat,sr=ctx.sampleRate;
