@@ -509,14 +509,10 @@ let intentionalPointerUnlock=false;
 let ignoreEscapeUntilKeyup=false;
 function releasePointerLock(){if(document.pointerLockElement===renderer.domElement){intentionalPointerUnlock=true;document.exitPointerLock?.()}}
 document.addEventListener('pointerlockchange',()=>{
- const wasLocked=locked;locked=document.pointerLockElement===renderer.domElement;
+ locked=document.pointerLockElement===renderer.domElement;
  if(!touchDevice)crosshair.style.opacity=locked?'1':'0';
- if(wasLocked&&!locked){
-  if(intentionalPointerUnlock){intentionalPointerUnlock=false;return}
-  if(!paused&&workshopActive&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){
-   ignoreEscapeUntilKeyup=true;pauseGame();
-  }
- }
+ // Losing mouse capture must not pause the workshop: keyboard movement works without pointer lock.
+ if(!locked)intentionalPointerUnlock=false;
 });
 document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
 document.addEventListener('keydown',e=>{
