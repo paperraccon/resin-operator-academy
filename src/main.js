@@ -120,7 +120,13 @@ function makeCompanion(name,shirtColor,trouserColor,hairColor,isFemale=false){
   const arm=new THREE.Group();arm.position.set(side*.3,1.35,0);g.add(arm);const sleeve=new THREE.Mesh(new THREE.BoxGeometry(.14,.48,.16),shirt);sleeve.position.y=-.22;arm.add(sleeve);const hand=new THREE.Mesh(new THREE.SphereGeometry(.075,8,8),skin);hand.position.y=-.47;arm.add(hand);arms.push(arm);
  }
  const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=96;const ctx=labelCanvas.getContext('2d');ctx.fillStyle='#101a20';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#d5a45e';ctx.lineWidth=4;ctx.strokeRect(2,2,508,92);ctx.fillStyle='#f0eee7';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,256,50);const tex=new THREE.CanvasTexture(labelCanvas);tex.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.scale.set(1.7,.32,1);sprite.position.y=2.12;g.add(sprite);
- companions.push({group:g,legs,arms,phase:Math.random()*6.28,task:null,destination:null,waypoint:0});return g;
+ const bubbleCanvas=document.createElement('canvas');bubbleCanvas.width=640;bubbleCanvas.height=180;
+ const bubbleCtx=bubbleCanvas.getContext('2d');bubbleCtx.fillStyle='rgba(12,24,29,.94)';bubbleCtx.strokeStyle='#d5a45e';bubbleCtx.lineWidth=7;
+ bubbleCtx.beginPath();bubbleCtx.roundRect(8,8,624,150,24);bubbleCtx.fill();bubbleCtx.stroke();
+ const bubbleTexture=new THREE.CanvasTexture(bubbleCanvas);bubbleTexture.colorSpace=THREE.SRGBColorSpace;
+ const bubble=new THREE.Sprite(new THREE.SpriteMaterial({map:bubbleTexture,transparent:true,depthTest:false}));
+ bubble.scale.set(2.8,.79,1);bubble.position.y=2.65;bubble.renderOrder=20;bubble.visible=false;g.add(bubble);
+ companions.push({group:g,legs,arms,phase:Math.random()*6.28,task:null,destination:null,waypoint:0,bubble,bubbleCtx,bubbleTexture,speechUntil:0});return g;
 }
 const player=makeCompanion('КОЛЯ МАНЧУК',0x4c7180,0x35444a,0x40342b,false);
 const playerRig=companions.pop();
@@ -179,6 +185,40 @@ function openCrewPanel(c){
 }
 document.querySelector('#crew-close').addEventListener('click',()=>{crewPanel.style.display='none';activeCrew=null});
 crewPanel.addEventListener('pointerdown',e=>e.stopPropagation());crewPanel.addEventListener('click',e=>e.stopPropagation());
+
+const ambientCaption=document.createElement('div');
+ambientCaption.id='ambient-caption';
+ambientCaption.style.cssText='position:fixed;z-index:24;left:50%;bottom:clamp(72px,12vh,120px);transform:translateX(-50%);width:min(720px,calc(100vw - 32px));padding:13px 18px;border:1px solid #c99a55;border-radius:10px;background:rgba(10,20,25,.94);color:#f4eee3;text-align:center;font:600 17px/1.4 Arial;box-shadow:0 8px 30px #0008;pointer-events:none;display:none';
+app.appendChild(ambientCaption);
+const ambientLines=[
+ {speaker:companions[1],name:'Лера',lines:['Колечка, иди ести','Коля ну ты нормальный?']},
+ {speaker:companions[0],name:'Андрей',lines:['Ебать тема','Химия это пизда','Смолу варишь?']}
+];
+let nextAmbientLineAt=0,ambientCaptionUntil=0;
+function showAmbientLine(entry,line){
+ const c=entry.speaker,ctx=c.bubbleCtx,canvas=ctx.canvas;
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='rgba(12,24,29,.96)';ctx.strokeStyle='#d5a45e';ctx.lineWidth=7;
+ ctx.beginPath();ctx.roundRect(8,8,624,150,24);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#d5a45e';ctx.font='bold 27px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(entry.name.toUpperCase(),32,48);
+ ctx.fillStyle='#f4eee3';ctx.font='bold 34px Arial';ctx.textAlign='center';
+ let spoken=line;
+ while(ctx.measureText(spoken).width>560&&spoken.length>12)spoken=spoken.slice(0,-2);
+ ctx.fillText(spoken,320,112);
+ c.bubbleTexture.needsUpdate=true;c.bubble.visible=true;c.speechUntil=performance.now()+5600;
+ ambientCaption.textContent=entry.name+': «'+line+'»';ambientCaption.style.display='block';ambientCaptionUntil=performance.now()+5600;
+ if('speechSynthesis' in window&&'SpeechSynthesisUtterance' in window){
+  try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(line);utterance.lang='ru-RU';utterance.rate=.96;utterance.pitch=entry.name==='Лера'?1.08:.92;const voices=window.speechSynthesis.getVoices();const russianVoice=voices.find(v=>v.lang?.toLowerCase().startsWith('ru'));if(russianVoice)utterance.voice=russianVoice;window.speechSynthesis.speak(utterance)}catch(error){console.warn('Озвучка реплики недоступна:',error)}
+ }
+}
+function updateAmbientDialogue(){
+ const now=performance.now();
+ for(const entry of ambientLines)if(entry.speaker.speechUntil&&now>entry.speaker.speechUntil){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}
+ if(ambientCaptionUntil&&now>ambientCaptionUntil){ambientCaption.style.display='none';ambientCaptionUntil=0}
+ if(!workshopActive)return;
+ if(!nextAmbientLineAt)nextAmbientLineAt=now+300000+Math.random()*300000;
+ if(now>=nextAmbientLineAt){const entry=ambientLines[Math.floor(Math.random()*ambientLines.length)];const line=entry.lines[Math.floor(Math.random()*entry.lines.length)];showAmbientLine(entry,line);nextAmbientLineAt=now+300000+Math.random()*300000}
+}
 const mainMenu=document.querySelector('#main-menu');
 const theoryScreen=document.querySelector('#theory-screen');
 initTheory();
@@ -186,8 +226,8 @@ document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.st
 const backMenu=document.querySelector('#back-menu');
 document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
 
-backMenu.addEventListener('click',()=>{document.exitPointerLock?.();ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
-document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';workshopActive=true;player.visible=false;player.position.set(0,0,13);player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}});
+backMenu.addEventListener('click',()=>{document.exitPointerLock?.();if('speechSynthesis' in window)window.speechSynthesis.cancel();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
+document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';workshopActive=true;nextAmbientLineAt=performance.now()+300000+Math.random()*300000;player.visible=false;player.position.set(0,0,13);player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}});
 document.querySelector('#close').addEventListener('click',()=>{panel.classList.add('hidden')});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(!touchDevice)crosshair.style.opacity=locked?'1':'0'});
 document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
@@ -210,7 +250,7 @@ if(touchDevice){
 }
 let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}updateCompanions(dt);renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}updateCompanions(dt);updateAmbientDialogue();renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
