@@ -9,6 +9,7 @@ import { createMultiplayer } from './multiplayer.js';
 import { initAuthGate } from './auth.js';
 import { initFriendSystem } from './friends.js';
 import { createAudioSystem } from './audio.js';
+import { createAssessment } from './assessment.js';
 const audio=createAudioSystem();
 
 let currentProfile = null, friendSystem = null, progressReady = false;
@@ -372,6 +373,7 @@ function updateAmbientDialogue(){
 }
 const mainMenu=document.querySelector('#main-menu');
 const theoryScreen=document.querySelector('#theory-screen');
+const assessment=createAssessment({getTheoryCount:()=>getCompletedLessons().length,getIbcScore:()=>ibcConsole.getBestScore()});
 const progressKey=()=>currentProfile?'roa-world-v1:'+currentProfile.id:null;
 async function loadGameProgress(){
  progressReady=false;
@@ -384,14 +386,14 @@ async function loadGameProgress(){
    player.rotation.y=Number(savedWorld.player.rotation)||0;
    yaw=Number(savedWorld.camera?.yaw)||0;pitch=THREE.MathUtils.clamp(Number(savedWorld.camera?.pitch)||0,-1.2,1.2);
   }else{player.position.set(0,0,13);yaw=0;pitch=0}
-  setCompletedLessons(savedWorld?.theoryCompleted||[]);ibcConsole.setBestScore(savedWorld?.ibcBest||0);
+  setCompletedLessons(savedWorld?.theoryCompleted||[]);ibcConsole.setBestScore(savedWorld?.ibcBest||0);assessment.setProgress(savedWorld?.assessment||{});
   progressReady=true;
  }catch(error){console.error('Не удалось загрузить серверное сохранение:',error);throw error}
 }
 let saveChain=Promise.resolve();
 function saveGameProgress(){
  if(!currentProfile||!progressReady)return Promise.resolve(false);
- const onlineSession=multiplayer?.isOnlineMode();const savedPlayer=onlineSession?(savedWorld?.player||{x:0,y:0,z:13,rotation:0}):{x:player.position.x,y:player.position.y,z:player.position.z,rotation:player.rotation.y};const savedCamera=onlineSession?(savedWorld?.camera||{yaw:0,pitch:0}):{yaw,pitch};const data={version:1,savedAt:new Date().toISOString(),player:savedPlayer,camera:savedCamera,theoryCompleted:getCompletedLessons(),ibcBest:ibcConsole.getBestScore()};
+ const onlineSession=multiplayer?.isOnlineMode();const savedPlayer=onlineSession?(savedWorld?.player||{x:0,y:0,z:13,rotation:0}):{x:player.position.x,y:player.position.y,z:player.position.z,rotation:player.rotation.y};const savedCamera=onlineSession?(savedWorld?.camera||{yaw:0,pitch:0}):{yaw,pitch};const data={version:1,savedAt:new Date().toISOString(),player:savedPlayer,camera:savedCamera,theoryCompleted:getCompletedLessons(),ibcBest:ibcConsole.getBestScore(),assessment:assessment.getProgress()};
  const task=saveChain.then(async()=>{const response=await fetch('/api/progress',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({progress:data})});if(!response.ok)throw new Error('Сервер не принял сохранение.');savedWorld=data;return true});
  saveChain=task.catch(()=>{});return task.catch(error=>{console.error('Ошибка сохранения прогресса:',error);return false});
 }
@@ -402,6 +404,9 @@ setInterval(()=>{if(currentProfile)saveGameProgress()},15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&currentProfile)saveGameProgress()});
 
 initTheory();
+document.querySelector('#open-assessment').addEventListener('click',()=>assessment.open('quiz'));
+document.querySelector('#open-challenge').addEventListener('click',()=>assessment.open('challenge'));
+document.querySelector('#open-stats').addEventListener('click',()=>assessment.showStats());
 document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
 function startWorkshop(){if(workshopActive)return;audio.stopHum();audio.startHum('workshop');mainMenu.style.display='none';theoryScreen.style.display='none';welcome.style.display='none';backMenu.style.display='inline-block';workshopActive=true;friendSystem?.setVisible(!multiplayer.isOnlineMode()||multiplayer.isFriendSession());nextAmbientLineAt=performance.now()+180000+Math.random()*240000;player.visible=false;if(!multiplayer.isOnlineMode()&&savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-24,24),0,THREE.MathUtils.clamp(savedWorld.player.z,-16,16));player.rotation.y=Number(savedWorld.player.rotation)||0}else if(!multiplayer.isOnlineMode()){player.position.set(0,0,13)};player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}}
