@@ -61,7 +61,7 @@ export function createMultiplayer({ scene, THREE, player, isActive }) {
     const transceiver=pc.addTransceiver('audio',{direction:'sendrecv'});p.sender=transceiver.sender;
     if(localStream&&localStream.getAudioTracks()[0])await p.sender.replaceTrack(localStream.getAudioTracks()[0]);
     pc.onicecandidate=e=>{if(e.candidate)send({type:'signal',to:id,signal:{candidate:e.candidate}})};
-    pc.ontrack=e=>{if(!p.audio){p.audio=document.createElement('audio');p.audio.autoplay=true;p.audio.playsInline=true;p.audio.style.display='none';document.body.appendChild(p.audio)}p.audio.srcObject=e.streams[0];p.audio.play().catch(()=>{})};
+    pc.ontrack=e=>{if(!p.audio){p.audio=document.createElement('audio');p.audio.autoplay=true;p.audio.playsInline=true;p.audio.style.display='none';document.body.appendChild(p.audio)}p.audio.srcObject=e.streams[0]||new MediaStream([e.track]);p.audio.play().catch(()=>{})};
     pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')status('Связь с '+p.name+' прервалась. Попробуй переподключиться.')};
     if(selfId&&selfId.localeCompare(id)<0){const offer=await pc.createOffer();await pc.setLocalDescription(offer);send({type:'signal',to:id,signal:{description:pc.localDescription}})}
     return p;
@@ -105,11 +105,11 @@ export function createMultiplayer({ scene, THREE, player, isActive }) {
   $('online-close').addEventListener('click',()=>{overlay.style.display='none'});
   $('online-voice').addEventListener('click',toggleMic);
   $('online-leave').addEventListener('click',()=>{send({type:'leave'});closeSocket();status('Ты покинул комнату.')});
-  $('online-copy').addEventListener('click',async()=>{const link=location.origin+location.pathname+'?room='+roomCode;try{await navigator.clipboard.writeText(link);status('Ссылка-приглашение скопирована. Отправь её друзьям.')}catch{$('online-code').value=link;$('online-code').select();status('Скопируй выделенную ссылку вручную.')}});
+  $('online-copy').addEventListener('click',async()=>{const base=location.protocol==='file:'||['localhost','127.0.0.1'].includes(location.hostname)?'https://resin-operator-academy-web-production.up.railway.app/':location.origin+location.pathname;const link=base+'?room='+roomCode;try{await navigator.clipboard.writeText(link);status('Ссылка-приглашение скопирована. Отправь её друзьям.')}catch{$('online-code').value=link;$('online-code').select();status('Скопируй выделенную ссылку вручную.')}});
   $('online-enter').addEventListener('click',()=>{overlay.style.display='none';const a=document.querySelector('#open-workshop'),b=document.querySelector('#enter');if(a&&a.offsetParent)a.click();if(b&&b.offsetParent)b.click()});
   const card=document.createElement('button');card.className='menu-card active';card.id='online-card';card.innerHTML='<span class="card-number">06 / СОВМЕСТНО</span><b>Онлайн-режим</b><small>Закрытые комнаты, до 6 игроков и голосовая связь</small><span class="card-action">СОЗДАТЬ КОМНАТУ ↗</span>';card.addEventListener('click',open);
   const grid=document.querySelector('.menu-grid');if(grid)grid.appendChild(card);
   const initialRoom=new URLSearchParams(location.search).get('room');if(initialRoom){$('online-code').value=initialRoom.toUpperCase();status('Открыта ссылка-приглашение. Введи имя и нажми «Войти по коду».')}
-  function update(){if(!connected||!isActive())return;const now=performance.now();if(now-lastStateAt<100)return;lastStateAt=now;send({type:'state',position:{x:Number(player.position.x.toFixed(2)),z:Number(player.position.z.toFixed(2))},rotation:Number(player.rotation.y.toFixed(3))})}
+  function update(){for(const p of peers.values())p.avatar.visible=!!isActive();if(!connected||!isActive())return;const now=performance.now();if(now-lastStateAt<100)return;lastStateAt=now;send({type:'state',position:{x:Number(player.position.x.toFixed(2)),z:Number(player.position.z.toFixed(2))},rotation:Number(player.rotation.y.toFixed(3))})}
   return {open,update,leave(){if(connected)send({type:'leave'});closeSocket()},isConnected:()=>connected};
 }
