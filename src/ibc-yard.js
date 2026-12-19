@@ -41,6 +41,32 @@ export function createIbcYard(scene, THREE, helpers) {
     scene.add(mesh);
   }
 
+  // Inspection and quarantine corner: visually separates unknown containers from the normal staging grid.
+  const steel = new THREE.MeshStandardMaterial({ color: 0x59696d, metalness: .72, roughness: .38 });
+  const safety = new THREE.MeshStandardMaterial({ color: 0xd5a13e, metalness: .18, roughness: .55 });
+  const booth = new THREE.MeshStandardMaterial({ color: 0x71898b, metalness: .22, roughness: .58 });
+  // Small covered inspection post in the northwest corner of the pad.
+  box(scene, 'IBC inspection booth', [3.1, 2.7, 2.2], [40.1, 1.45, 33.6], booth);
+  box(scene, 'IBC inspection booth roof', [3.5, .18, 2.6], [40.1, 2.9, 33.6], steel);
+  box(scene, 'IBC inspection window', [1.35, .9, .06], [40.1, 1.85, 32.48], helpers.blue, false);
+  box(scene, 'IBC inspection counter', [2.4, .12, .55], [40.1, 1.05, 32.35], steel);
+  // Marked quarantine cage for containers that cannot be confidently identified.
+  const qx=55.2, qz=33.2;
+  for(const x of [qx-1.25,qx+1.25])for(const z of [qz-1.15,qz+1.15]){
+    box(scene, 'IBC quarantine cage post', [.12, 2.0, .12], [x, 1.0, z], safety);
+  }
+  for(const y of [.35,1.75]){
+    box(scene, 'IBC quarantine cage rail', [2.6,.09,.09], [qx,y,qz-1.15], steel);
+    box(scene, 'IBC quarantine cage rail', [2.6,.09,.09], [qx,y,qz+1.15], steel);
+    box(scene, 'IBC quarantine cage rail', [.09,.09,2.3], [qx-1.25,y,qz], steel);
+    box(scene, 'IBC quarantine cage rail', [.09,.09,2.3], [qx+1.25,y,qz], steel);
+  }
+  box(scene, 'IBC quarantine floor marking', [2.5,.025,2.3], [qx,.205,qz], safety, false);
+  // Emergency wash point beside the inspection post.
+  box(scene, 'IBC eyewash pedestal', [.18,1.45,.18], [42.5,.75,33.2], safety);
+  box(scene, 'IBC eyewash basin', [.75,.16,.42], [42.5,1.25,33.2], helpers.blue);
+  box(scene, 'IBC shower head', [.48,.12,.48], [42.5,2.15,33.2], safety);
+
   // Distinct pedestrian aisle and a readable zone sign.
   for (let x = cx - 7.1; x <= cx + 7.1; x += 2.36) {
     box(scene, 'IBC aisle marking', [.055, .025, 12.1], [x, .19, cz], helpers.yellow, false);
