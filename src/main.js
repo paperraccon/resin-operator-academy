@@ -391,7 +391,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 initTheory();
 document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
-function startWorkshop(){if(workshopActive)return;audio.stopHum();audio.startHum('workshop');mainMenu.style.display='none';theoryScreen.style.display='none';welcome.style.display='none';backMenu.style.display='inline-block';workshopActive=true;friendSystem?.setVisible(!multiplayer.isOnlineMode()||multiplayer.isFriendSession());nextAmbientLineAt=performance.now()+9000+Math.random()*7000;player.visible=false;if(!multiplayer.isOnlineMode()&&savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-24,24),0,THREE.MathUtils.clamp(savedWorld.player.z,-16,16));player.rotation.y=Number(savedWorld.player.rotation)||0}else if(!multiplayer.isOnlineMode()){player.position.set(0,0,13)};player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}}
+function startWorkshop(){if(workshopActive)return;audio.stopHum();audio.startHum('workshop');mainMenu.style.display='none';theoryScreen.style.display='none';welcome.style.display='none';backMenu.style.display='inline-block';workshopActive=true;friendSystem?.setVisible(!multiplayer.isOnlineMode()||multiplayer.isFriendSession());nextAmbientLineAt=performance.now()+180000+Math.random()*240000;player.visible=false;if(!multiplayer.isOnlineMode()&&savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-24,24),0,THREE.MathUtils.clamp(savedWorld.player.z,-16,16));player.rotation.y=Number(savedWorld.player.rotation)||0}else if(!multiplayer.isOnlineMode()){player.position.set(0,0,13)};player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}}
 document.querySelector('#open-workshop').addEventListener('click',startWorkshop);
 document.addEventListener('pointerdown',()=>{if(!workshopActive)audio.startHum('menu')},{capture:true});
 
@@ -400,7 +400,7 @@ backMenu.addEventListener('click',async()=>{const saved=await saveGameProgress()
 const pauseStyle=document.createElement('style');
 pauseStyle.textContent=`
 #pause-overlay{position:fixed;inset:0;z-index:9500;display:none;place-items:center;padding:18px;background:#050b10d9;font-family:Arial,sans-serif;color:#eef3f4}
-#pause-card{width:min(430px,100%);box-sizing:border-box;padding:26px;background:linear-gradient(145deg,#1b2b32,#10191e);border:1px solid #bd9054;box-shadow:0 24px 80px #000b}
+#pause-card{width:min(430px,100%);max-height:calc(100vh - 36px);overflow-y:auto;box-sizing:border-box;padding:26px;background:linear-gradient(145deg,#1b2b32,#10191e);border:1px solid #bd9054;box-shadow:0 24px 80px #000b}
 #pause-card .pause-kicker{font-size:10px;letter-spacing:2px;color:#d9ae70}
 #pause-card h2{font-size:28px;margin:12px 0 18px}
 #pause-card button{width:100%;margin-top:9px;padding:13px;border:1px solid #c99a55;background:#d6a35f;color:#172128;font-weight:700;cursor:pointer}
