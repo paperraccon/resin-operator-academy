@@ -141,6 +141,7 @@ export function createCityWorld(scene, THREE, options = {}) {
   function addBuilding(rings, height) {
     if (!Array.isArray(rings) || !rings.length || !Array.isArray(rings[0]) || rings[0].length < 4) return;
     const outer = rings[0];
+    if (!outer.every(insideDistrict)) return;
     const centroid = outer.reduce((acc, coord) => {
       acc[0] += coord[0]; acc[1] += coord[1]; return acc;
     }, [0, 0]).map(value => value / outer.length);
@@ -219,17 +220,35 @@ export function createCityWorld(scene, THREE, options = {}) {
       : boundaryGeometry.coordinates;
     districtRings = districtPolygons.flatMap(polygon => polygon);
 
-    const allCoords = districtRings.flat();
-    const minLon = Math.min(...allCoords.map(p => p[0])), maxLon = Math.max(...allCoords.map(p => p[0]));
-    const minLat = Math.min(...allCoords.map(p => p[1])), maxLat = Math.max(...allCoords.map(p => p[1]));
-    const width = Math.max(100, (maxLon - minLon) * lonScale / metersPerUnit + 60);
-    const depth = Math.max(100, (maxLat - minLat) * latScale / metersPerUnit + 60);
-    terrain = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), terrainMaterial);
+    terrain = new THREE.Group();
     terrain.name = 'Oktyabrsky district ground';
-    terrain.rotation.x = -Math.PI / 2;
-    terrain.position.set(((minLon + maxLon) / 2 - center[0]) * lonScale / metersPerUnit, -0.16,
-      -((minLat + maxLat) / 2 - center[1]) * latScale / metersPerUnit);
-    terrain.receiveShadow = false;
+    for (const polygon of districtPolygons) {
+      if (!polygon?.[0] || polygon[0].length < 4) continue;
+      const shape = new THREE.Shape();
+      polygon[0].forEach((coord, index) => {
+        const point = project(coord);
+        if (index === 0) shape.moveTo(point.x, -point.y);
+        else shape.lineTo(point.x, -point.y);
+      });
+      shape.closePath();
+      for (const hole of polygon.slice(1)) {
+        if (!Array.isArray(hole) || hole.length < 4) continue;
+        const path = new THREE.Path();
+        hole.forEach((coord, index) => {
+          const point = project(coord);
+          if (index === 0) path.moveTo(point.x, -point.y);
+          else path.lineTo(point.x, -point.y);
+        });
+        path.closePath();
+        shape.holes.push(path);
+      }
+      const geometry = new THREE.ShapeGeometry(shape);
+      geometry.rotateX(-Math.PI / 2);
+      const ground = new THREE.Mesh(geometry, terrainMaterial);
+      ground.position.y = -0.16;
+      ground.receiveShadow = false;
+      terrain.add(ground);
+    }
     root.add(terrain);
 
     const total = Math.min(data.features.length, maxFeatures);
