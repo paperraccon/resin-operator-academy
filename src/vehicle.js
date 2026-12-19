@@ -73,7 +73,7 @@ export function createVehicle(THREE, scene) {
 
   let speed = 0;
   let steeringValue = 0;
-  const buildingMeshes = scene.children.filter(object => object.name === 'Oktyabrsky district buildings');
+  const buildingMeshes = [];
   const collisionRay = new THREE.Raycaster();
   const up = new THREE.Vector3(0, 1, 0);
   return {
@@ -83,6 +83,7 @@ export function createVehicle(THREE, scene) {
     cameraMode: 'third',
     toggleCamera() { this.cameraMode = this.cameraMode === 'third' ? 'first' : 'third'; return this.cameraMode; },
     update(dt, throttle, steer) {
+      if (!buildingMeshes.length) scene.traverse(object => { if (object.name === 'Oktyabrsky district buildings' && object.isMesh) buildingMeshes.push(object); });
       const gas = THREE.MathUtils.clamp(throttle, -1, 1);
       steeringValue += (THREE.MathUtils.clamp(steer, -1, 1) - steeringValue) * (1 - Math.exp(-8 * dt));
       speed += gas * 10.5 * dt;
