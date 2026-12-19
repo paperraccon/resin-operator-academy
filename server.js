@@ -90,20 +90,22 @@ const server=http.createServer(async(req,res)=>{
   createReadStream(file).pipe(res);
 });
 
-const rooms=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:8192});
+const rooms=new Map([['PUBLIC01',{players:new Map(),persistent:true}]]),wss=new WebSocketServer({noServer:true,maxPayload:8192});
 function send(client,data){if(client.readyState===WebSocket.OPEN)client.send(JSON.stringify(data))}
-function detach(client){if(!client.room)return;const room=rooms.get(client.room);if(room){room.players.delete(client.id);for(const peer of room.players.values())send(peer,{type:'peer-left',id:client.id});if(!room.players.size)rooms.delete(client.room)}client.room=null}
+function broadcastRoomCount(room){const count=room.players.size;for(const peer of room.players.values())send(peer,{type:'room-count',count,capacity:6})}
+function detach(client){if(!client.room)return;const room=rooms.get(client.room);if(room){room.players.delete(client.id);for(const peer of room.players.values())send(peer,{type:'peer-left',id:client.id});broadcastRoomCount(room);if(!room.players.size&&!room.persistent)rooms.delete(client.room)}client.room=null}
 function handleMessage(client,raw){
   let data;try{data=JSON.parse(raw.toString())}catch{return}if(!data||typeof data.type!=='string')return;
-  if(data.type==='create'||data.type==='join'){
+  if(data.type==='create'||data.type==='join'||data.type==='join-global'){
     if(client.room)return;let code='';
-    if(data.type==='create'){do{code=randomBytes(4).toString('hex').toUpperCase()}while(rooms.has(code));rooms.set(code,{players:new Map()})}
+    if(data.type==='join-global'){code='PUBLIC01'}
+    else if(data.type==='create'){do{code=randomBytes(4).toString('hex').toUpperCase()}while(rooms.has(code));rooms.set(code,{players:new Map()})}
     else{code=String(data.room||'').toUpperCase();if(!/^[A-F0-9]{8}$/.test(code)||!rooms.has(code)){send(client,{type:'error',message:'Комната не найдена. Проверь код приглашения.'});return}}
-    const room=rooms.get(code);if(room.players.size>=6){send(client,{type:'error',message:'В комнате уже 6 участников. Создай другую комнату.'});return}
+    const room=rooms.get(code);if(room.players.size>=6){send(client,{type:'error',message:'В общей комнате уже 6 участников. Попробуй позже.'});return}
     client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;
     const peers=[...room.players.values()].map(peer=>({id:peer.id,name:peer.name}));room.players.set(client.id,client);
-    send(client,{type:data.type==='create'?'room-created':'room-joined',id:client.id,room:code,peers});
-    for(const peer of room.players.values())if(peer.id!==client.id)send(peer,{type:'peer-joined',id:client.id,name:client.name});return;
+    send(client,{type:data.type==='create'?'room-created':'room-joined',id:client.id,room:code,peers,count:room.players.size,capacity:6});
+    for(const peer of room.players.values())if(peer.id!==client.id)send(peer,{type:'peer-joined',id:client.id,name:client.name});broadcastRoomCount(room);return;
   }
   if(!client.room)return;const room=rooms.get(client.room);if(!room)return;
   if(data.type==='state'){const now=Date.now();if(now-client.lastStateAt<65)return;client.lastStateAt=now;const x=Number(data.position&&data.position.x),z=Number(data.position&&data.position.z),rotation=Number(data.rotation);if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(rotation))return;const packet={type:'state',id:client.id,position:{x:Math.max(-24,Math.min(24,x)),z:Math.max(-16,Math.min(16,z))},rotation};for(const peer of room.players.values())if(peer.id!==client.id)send(peer,packet);return}
