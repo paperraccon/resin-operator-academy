@@ -142,6 +142,20 @@ function serveLocalFile(req, res, requestUrl) {
   stream.pipe(res);
 }
 
+function getLocalHostName() {
+  const hostFile = path.join(app.getPath('userData'), 'desktop-hostname.txt');
+  try {
+    const saved = fs.readFileSync(hostFile, 'utf8').trim();
+    if (/^roa-[a-f0-9]{32}\\.localhost$/.test(saved)) return saved;
+  } catch {
+    // A new per-install hostname will be created below.
+  }
+
+  const hostname = 'roa-' + crypto.randomBytes(16).toString('hex') + '.localhost';
+  fs.writeFileSync(hostFile, hostname, { mode: 0o600 });
+  return hostname;
+}
+
 function startLocalServer() {
   return new Promise((resolve, reject) => {
     if (!fs.existsSync(path.join(DIST_ROOT, 'index.html'))) {
@@ -236,7 +250,7 @@ function startLocalServer() {
     localServer.once('error', reject);
     localServer.listen(0, '127.0.0.1', () => {
       const address = localServer.address();
-      const localHostName = 'roa-' + crypto.randomBytes(16).toString('hex') + '.localhost';
+      const localHostName = getLocalHostName();
       localOrigin = 'http://' + localHostName + ':' + address.port;
       localHost = localHostName + ':' + address.port;
       resolve();
