@@ -9,7 +9,7 @@ import { initAuthGate } from './auth.js';
 import { initFriendSystem } from './friends.js';
 
 let currentProfile = null, friendSystem = null;
-initAuthGate({ onAuthenticated: async profile => { currentProfile = profile; await loadGameProgress(); friendSystem?.start(); }, onBeforeLogout: async () => { friendSystem?.stop(); return saveGameProgress(); } });
+initAuthGate({ onAuthenticated: async profile => { currentProfile = profile; await loadGameProgress(); friendSystem?.start(); }, onBeforeLogout: async () => { friendSystem?.stop(); const saved = await saveGameProgress(); multiplayer?.leave(); currentProfile = null; return saved; } });
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
