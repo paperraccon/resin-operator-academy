@@ -256,5 +256,5 @@ server.on('upgrade',(request,socket,head)=>{
 });
 if(!existsSync(root)){console.error('Build directory "dist" not found. Run "npm run build:web" first.');process.exit(1)}
 const port=Number(process.env.PORT||8080);
-await ensureCityMap().catch(error => console.error('Mogilev OSM map setup failed:', error));
 server.listen(port,'0.0.0.0',()=>console.log('Resin Operator Academy is listening on port '+port));
+ensureCityMap().catch(error => console.error('Mogilev OSM map setup failed:', error));
