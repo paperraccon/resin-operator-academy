@@ -11,8 +11,8 @@ import { initFriendSystem } from './friends.js';
 import { createAudioSystem } from './audio.js';
 const audio=createAudioSystem();
 
-let currentProfile = null, friendSystem = null;
-initAuthGate({ onAuthenticated: async profile => { await loadGameProgress(); currentProfile = profile; friendSystem?.start(); }, onBeforeLogout: async () => { const saved = await saveGameProgress(); if (!saved) return false; friendSystem?.stop(); multiplayer?.leave(); currentProfile = null; return true; } });
+let currentProfile = null, friendSystem = null, progressReady = false;
+initAuthGate({ onAuthenticated: async profile => { await loadGameProgress(); currentProfile = profile; friendSystem?.start(); }, onBeforeLogout: async () => { const saved = await saveGameProgress(); if (!saved) return false; friendSystem?.stop(); multiplayer?.leave(); currentProfile = null; progressReady = false; return true; } });
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
@@ -374,6 +374,7 @@ const mainMenu=document.querySelector('#main-menu');
 const theoryScreen=document.querySelector('#theory-screen');
 const progressKey=()=>currentProfile?'roa-world-v1:'+currentProfile.id:null;
 async function loadGameProgress(){
+ progressReady=false;
  try{
   const response=await fetch('/api/progress',{credentials:'same-origin',cache:'no-store'});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось загрузить сохранение.');
@@ -384,11 +385,12 @@ async function loadGameProgress(){
    yaw=Number(savedWorld.camera?.yaw)||0;pitch=THREE.MathUtils.clamp(Number(savedWorld.camera?.pitch)||0,-1.2,1.2);
   }else{player.position.set(0,0,13);yaw=0;pitch=0}
   setCompletedLessons(savedWorld?.theoryCompleted||[]);ibcConsole.setBestScore(savedWorld?.ibcBest||0);
- }catch(error){savedWorld=null;setCompletedLessons([]);ibcConsole.setBestScore(0);console.error('Не удалось загрузить серверное сохранение:',error);throw error}
+  progressReady=true;
+ }catch(error){console.error('Не удалось загрузить серверное сохранение:',error);throw error}
 }
 let saveChain=Promise.resolve();
 function saveGameProgress(){
- if(!currentProfile)return Promise.resolve(false);
+ if(!currentProfile||!progressReady)return Promise.resolve(false);
  const onlineSession=multiplayer?.isOnlineMode();const savedPlayer=onlineSession?(savedWorld?.player||{x:0,y:0,z:13,rotation:0}):{x:player.position.x,y:player.position.y,z:player.position.z,rotation:player.rotation.y};const savedCamera=onlineSession?(savedWorld?.camera||{yaw:0,pitch:0}):{yaw,pitch};const data={version:1,savedAt:new Date().toISOString(),player:savedPlayer,camera:savedCamera,theoryCompleted:getCompletedLessons(),ibcBest:ibcConsole.getBestScore()};
  const task=saveChain.then(async()=>{const response=await fetch('/api/progress',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({progress:data})});if(!response.ok)throw new Error('Сервер не принял сохранение.');savedWorld=data;return true});
  saveChain=task.catch(()=>{});return task.catch(error=>{console.error('Ошибка сохранения прогресса:',error);return false});
