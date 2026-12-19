@@ -90,7 +90,8 @@ const server=http.createServer(async(req,res)=>{
   createReadStream(file).pipe(res);
 });
 
-const rooms=new Map([['PUBLIC01',{players:new Map(),persistent:true}]]),wss=new WebSocketServer({noServer:true,maxPayload:8192});
+const PRIVATE_ROOM_CODE='CHEMIA01',PRIVATE_ROOM_PASSWORD=Buffer.from('химия','utf8');
+const rooms=new Map([[PRIVATE_ROOM_CODE,{players:new Map(),persistent:true}]]),wss=new WebSocketServer({noServer:true,maxPayload:8192});
 function send(client,data){if(client.readyState===WebSocket.OPEN)client.send(JSON.stringify(data))}
 function broadcastRoomCount(room){const count=room.players.size;for(const peer of room.players.values())send(peer,{type:'room-count',count,capacity:6})}
 function detach(client){if(!client.room)return;const room=rooms.get(client.room);if(room){room.players.delete(client.id);for(const peer of room.players.values())send(peer,{type:'peer-left',id:client.id});broadcastRoomCount(room);if(!room.players.size&&!room.persistent)rooms.delete(client.room)}client.room=null}
@@ -98,7 +99,7 @@ function handleMessage(client,raw){
   let data;try{data=JSON.parse(raw.toString())}catch{return}if(!data||typeof data.type!=='string')return;
   if(data.type==='create'||data.type==='join'||data.type==='join-global'){
     if(client.room)return;let code='';
-    if(data.type==='join-global'){code='PUBLIC01'}
+    if(data.type==='join-global'){const supplied=Buffer.from(String(data.password||''),'utf8');if(supplied.length!==PRIVATE_ROOM_PASSWORD.length||!timingSafeEqual(supplied,PRIVATE_ROOM_PASSWORD)){send(client,{type:'error',message:'Неверный пароль онлайн-комнаты.'});return}code=PRIVATE_ROOM_CODE}
     else if(data.type==='create'){do{code=randomBytes(4).toString('hex').toUpperCase()}while(rooms.has(code));rooms.set(code,{players:new Map()})}
     else{code=String(data.room||'').toUpperCase();if(!/^[A-F0-9]{8}$/.test(code)||!rooms.has(code)){send(client,{type:'error',message:'Комната не найдена. Проверь код приглашения.'});return}}
     const room=rooms.get(code);if(room.players.size>=6){send(client,{type:'error',message:'В общей комнате уже 6 участников. Попробуй позже.'});return}
