@@ -12,6 +12,7 @@ import { initFriendSystem } from './friends.js';
 import { createAudioSystem } from './audio.js';
 import { createAssessment } from './assessment.js';
 import { createCityWorld } from './city-world.js';
+import { WORLD_METERS_PER_UNIT, FACTORY_FLOOR_WIDTH_METERS, FACTORY_FLOOR_DEPTH_METERS } from './world-scale.js';
 const audio=createAudioSystem();
 
 let currentProfile = null, friendSystem = null, progressReady = false;
@@ -45,8 +46,8 @@ function box(parent,name,size,pos,mat,shadow=true){const o=new THREE.Mesh(new TH
 function cyl(parent,name,rt,rb,h,pos,mat,segments=24,rot=[0,0,0]){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);o.name=name;o.position.set(...pos);o.rotation.set(...rot);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function pipe(parent,pts,r,mat){const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const o=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(12,pts.length*7),r,7,false),mat);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function plate(parent,text,pos){const c=document.createElement('canvas');c.width=384;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#18252b';ctx.fillRect(0,0,384,96);ctx.strokeStyle='#d5a35e';ctx.lineWidth=4;ctx.strokeRect(3,3,378,90);ctx.fillStyle='#f0eee7';ctx.font='bold 40px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,192,50);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const o=new THREE.Mesh(new THREE.PlaneGeometry(1.05,.26),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));o.position.set(...pos);parent.add(o)}
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(180,140),M.concrete);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-const grid=new THREE.GridHelper(180,90,0x899496,0x707b7d);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.16;scene.add(grid);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(FACTORY_FLOOR_WIDTH_METERS / WORLD_METERS_PER_UNIT, FACTORY_FLOOR_DEPTH_METERS / WORLD_METERS_PER_UNIT),M.concrete);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(FACTORY_FLOOR_WIDTH_METERS / WORLD_METERS_PER_UNIT,90,0x899496,0x707b7d);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.16;scene.add(grid);
 
 const inspectables=[];
 function register(hit,data){hit.userData.inspect=data;inspectables.push(hit)}
@@ -423,6 +424,7 @@ function loadCityWorld() {
  cityWorldPromise = createCityWorld(scene, THREE, {
   url: '/maps/mogilev-city.geojson',
   center: [30.350597, 53.876159],
+  metersPerUnit: WORLD_METERS_PER_UNIT,
   excludeBuildingRadius: 115,
   onProgress: progress => {
    if (progress.complete) notice.textContent = 'КАРТА ГОРОДА ПОДКЛЮЧЕНА · ' + progress.buildings.toLocaleString('ru-RU') + ' ЗДАНИЙ · ' + progress.roads.toLocaleString('ru-RU') + ' УЧАСТКОВ ДОРОГ';
