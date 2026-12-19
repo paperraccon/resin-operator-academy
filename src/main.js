@@ -8,7 +8,7 @@ import { createMultiplayer } from './multiplayer.js';
 import { initAuthGate } from './auth.js';
 
 let currentProfile = null;
-initAuthGate({ onAuthenticated: profile => { currentProfile = profile; } });
+initAuthGate({ onAuthenticated: profile => { currentProfile = profile; loadGameProgress(); } });
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
@@ -169,7 +169,7 @@ function updateCompanions(dt){
  }
 }
 const touchDevice=window.matchMedia('(pointer: coarse)').matches;
-let workshopActive=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0;
+let workshopActive=false,paused=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0,savedWorld=null;
 const multiplayer=createMultiplayer({scene,THREE,player,isActive:()=>workshopActive,getProfile:()=>currentProfile});
 const panel=document.querySelector('#panel'),welcome=document.querySelector('#welcome'),crosshair=document.querySelector('#crosshair'),target=document.querySelector('#target');
 function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
@@ -219,7 +219,7 @@ function showAmbientLine(entry,line){
  }
 }
 function updateAmbientDialogue(){
- if(multiplayer.isConnected()){for(const entry of ambientLines){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}ambientCaption.style.display='none';ambientCaptionUntil=0;if('speechSynthesis' in window)window.speechSynthesis.cancel();return}
+ if(paused||multiplayer.isConnected()){for(const entry of ambientLines){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}ambientCaption.style.display='none';ambientCaptionUntil=0;if('speechSynthesis' in window)window.speechSynthesis.cancel();return}
  const now=performance.now();
  for(const entry of ambientLines)if(entry.speaker.speechUntil&&now>entry.speaker.speechUntil){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}
  if(ambientCaptionUntil&&now>ambientCaptionUntil){ambientCaption.style.display='none';ambientCaptionUntil=0}
@@ -229,17 +229,84 @@ function updateAmbientDialogue(){
 }
 const mainMenu=document.querySelector('#main-menu');
 const theoryScreen=document.querySelector('#theory-screen');
+const progressKey=()=>currentProfile?'roa-world-v1:'+currentProfile.id:null;
+function loadGameProgress(){
+ try{
+  const key=progressKey();savedWorld=key?JSON.parse(localStorage.getItem(key)||'null'):null;
+  if(savedWorld?.player&&Number.isFinite(savedWorld.player.x)&&Number.isFinite(savedWorld.player.z)){
+   player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-24,24),0,THREE.MathUtils.clamp(savedWorld.player.z,-16,16));
+   player.rotation.y=Number(savedWorld.player.rotation)||0;
+   yaw=Number(savedWorld.camera?.yaw)||0;pitch=THREE.MathUtils.clamp(Number(savedWorld.camera?.pitch)||0,-1.2,1.2);
+  }else{player.position.set(0,0,13);yaw=0;pitch=0}
+  localStorage.setItem('roa-theory-completed',JSON.stringify(savedWorld?.theoryCompleted||[]));
+  localStorage.setItem('roa-ibc-best',String(Number(savedWorld?.ibcBest)||0));
+ }catch{savedWorld=null}
+}
+function saveGameProgress(){
+ const key=progressKey();if(!key)return false;
+ const data={version:1,savedAt:new Date().toISOString(),player:{x:player.position.x,y:player.position.y,z:player.position.z,rotation:player.rotation.y},camera:{yaw,pitch},theoryCompleted:JSON.parse(localStorage.getItem('roa-theory-completed')||'[]'),ibcBest:Number(localStorage.getItem('roa-ibc-best')||0)};
+ try{localStorage.setItem(key,JSON.stringify(data));savedWorld=data;return true}catch{return false}
+}
+
 initTheory();
 document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
 document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
 
-backMenu.addEventListener('click',()=>{multiplayer.leave();document.exitPointerLock?.();if('speechSynthesis' in window)window.speechSynthesis.cancel();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
-document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';workshopActive=true;nextAmbientLineAt=performance.now()+300000+Math.random()*300000;player.visible=false;player.position.set(0,0,13);player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}});
+backMenu.addEventListener('click',()=>{saveGameProgress();multiplayer.leave();document.exitPointerLock?.();if('speechSynthesis' in window)window.speechSynthesis.cancel();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
+
+const pauseStyle=document.createElement('style');
+pauseStyle.textContent=`
+#pause-overlay{position:fixed;inset:0;z-index:9500;display:none;place-items:center;padding:18px;background:#050b10d9;font-family:Arial,sans-serif;color:#eef3f4}
+#pause-card{width:min(430px,100%);box-sizing:border-box;padding:26px;background:linear-gradient(145deg,#1b2b32,#10191e);border:1px solid #bd9054;box-shadow:0 24px 80px #000b}
+#pause-card .pause-kicker{font-size:10px;letter-spacing:2px;color:#d9ae70}
+#pause-card h2{font-size:28px;margin:12px 0 18px}
+#pause-card button{width:100%;margin-top:9px;padding:13px;border:1px solid #c99a55;background:#d6a35f;color:#172128;font-weight:700;cursor:pointer}
+#pause-card button.secondary{background:#1b2b32;color:#e8c28c;border-color:#637177}
+#pause-status{min-height:17px;margin-top:12px;color:#aebdc0;font-size:12px;line-height:1.45}
+#reset-confirm{display:none;margin-top:14px;padding:13px;background:#0b1419;border:1px solid #8e5148}
+#reset-confirm p{font-size:12px;line-height:1.5;color:#e4b7ae;margin:0 0 10px}
+#reset-confirm input{width:100%;box-sizing:border-box;padding:12px;background:#101a20;border:1px solid #8e5148;color:#fff;font-size:15px}
+#reset-confirm button{margin-top:8px}
+`;
+document.head.append(pauseStyle);
+const pauseOverlay=document.createElement('div');pauseOverlay.id='pause-overlay';
+pauseOverlay.innerHTML='<section id="pause-card"><small class="pause-kicker">RESIN OPERATOR ACADEMY · ПАУЗА</small><h2>Игра приостановлена</h2><button id="pause-resume">ВЕРНУТЬСЯ В ИГРУ</button><button id="pause-save" class="secondary">СОХРАНИТЬ ПРОГРЕСС</button><button id="pause-menu" class="secondary">ВЫЙТИ В ГЛАВНОЕ МЕНЮ</button><button id="pause-reset" class="secondary">ОБНУЛИТЬ ПРОГРЕСС</button><div id="pause-status" role="status" aria-live="polite"></div><div id="reset-confirm"><p>Все сохранённые результаты этого профиля будут удалены. Для подтверждения введи слово <b>УДАЛИТЬ</b>.</p><input id="reset-word" autocomplete="off" placeholder="Введи УДАЛИТЬ"><button id="reset-accept" disabled>ПОДТВЕРДИТЬ УДАЛЕНИЕ</button><button id="reset-cancel" class="secondary">ОТМЕНА</button></div></section>';
+document.body.append(pauseOverlay);
+const pauseStatus=document.querySelector('#pause-status'),resetConfirm=document.querySelector('#reset-confirm'),resetWord=document.querySelector('#reset-word'),resetAccept=document.querySelector('#reset-accept');
+function pauseGame(){
+ paused=true;for(const k of Object.keys(keys))keys[k]=false;moveX=0;moveY=0;
+ document.exitPointerLock?.();document.querySelector('#move-stick')?.style.setProperty('transform','translate(0,0)');
+ pauseOverlay.style.display='grid';resetConfirm.style.display='none';resetWord.value='';resetAccept.disabled=true;pauseStatus.textContent='Нажми ESC или кнопку, чтобы продолжить.';
+}
+function resumeGame(){paused=false;pauseOverlay.style.display='none';resetConfirm.style.display='none';if(workshopActive&&!touchDevice&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block')renderer.domElement.requestPointerLock?.()}
+document.querySelector('#pause-resume').addEventListener('click',resumeGame);
+document.querySelector('#pause-save').addEventListener('click',()=>{pauseStatus.textContent=saveGameProgress()?'Прогресс сохранён в профиле.':'Не удалось сохранить. Проверь доступное место в браузере.'});
+document.querySelector('#pause-menu').addEventListener('click',()=>{saveGameProgress();resumeGame();backMenu.click()});
+document.querySelector('#pause-reset').addEventListener('click',()=>{resetConfirm.style.display='block';resetWord.focus()});
+resetWord.addEventListener('input',()=>{resetAccept.disabled=resetWord.value!=='УДАЛИТЬ'});
+document.querySelector('#reset-cancel').addEventListener('click',()=>{resetConfirm.style.display='none';resetWord.value='';resetAccept.disabled=true});
+resetAccept.addEventListener('click',()=>{
+ if(resetWord.value!=='УДАЛИТЬ')return;
+ const key=progressKey();if(key)localStorage.removeItem(key);
+ localStorage.removeItem('roa-theory-completed');localStorage.removeItem('roa-ibc-best');
+ multiplayer.leave();location.reload();
+});
+
+document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';workshopActive=true;nextAmbientLineAt=performance.now()+300000+Math.random()*300000;player.visible=false;if(savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-24,24),0,THREE.MathUtils.clamp(savedWorld.player.z,-16,16));player.rotation.y=Number(savedWorld.player.rotation)||0}else player.position.set(0,0,13);player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}});
 document.querySelector('#close').addEventListener('click',()=>{panel.classList.add('hidden')});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(!touchDevice)crosshair.style.opacity=locked?'1':'0'});
 document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
-document.addEventListener('keydown',e=>{if(e.code==='Escape'&&ibcConsole.isOpen()){ibcConsole.close();return}if(e.code==='Escape'&&crewPanel.style.display==='block'){crewPanel.style.display='none';activeCrew=null;return}keys[e.code]=true;if(e.code==='KeyE')interact()});
+document.addEventListener('keydown',e=>{
+ if(e.code==='Escape'){
+  e.preventDefault();e.stopPropagation();
+  if(paused){resumeGame();return}
+  if(mainMenu.style.display!=='none'&&theoryScreen.style.display==='none'&&welcome.style.display==='none'&&!workshopActive)return;
+  pauseGame();return;
+ }
+ if(paused)return;
+ keys[e.code]=true;if(e.code==='KeyE')interact();
+});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
 if(touchDevice){
@@ -258,7 +325,7 @@ if(touchDevice){
 }
 let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}updateCompanions(dt);updateAmbientDialogue();multiplayer.update();renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
