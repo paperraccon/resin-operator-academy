@@ -282,7 +282,7 @@ function pauseGame(){
 function resumeGame(){paused=false;pauseOverlay.style.display='none';resetConfirm.style.display='none';if(workshopActive&&!touchDevice&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block')renderer.domElement.requestPointerLock?.()}
 document.querySelector('#pause-resume').addEventListener('click',resumeGame);
 document.querySelector('#pause-save').addEventListener('click',()=>{pauseStatus.textContent=saveGameProgress()?'Прогресс сохранён в профиле.':'Не удалось сохранить. Проверь доступное место в браузере.'});
-document.querySelector('#pause-menu').addEventListener('click',()=>{saveGameProgress();resumeGame();backMenu.click()});
+document.querySelector('#pause-menu').addEventListener('click',()=>{saveGameProgress();paused=false;pauseOverlay.style.display='none';backMenu.click()});
 document.querySelector('#pause-reset').addEventListener('click',()=>{resetConfirm.style.display='block';resetWord.focus()});
 resetWord.addEventListener('input',()=>{resetAccept.disabled=resetWord.value!=='УДАЛИТЬ'});
 document.querySelector('#reset-cancel').addEventListener('click',()=>{resetConfirm.style.display='none';resetWord.value='';resetAccept.disabled=true});
