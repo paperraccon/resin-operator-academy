@@ -5,6 +5,10 @@ import './mission.js';
 import { createPlant } from './plant.js';
 import { createIbcConsole } from './ibc-console.js';
 import { createMultiplayer } from './multiplayer.js';
+import { initAuthGate } from './auth.js';
+
+let currentProfile = null;
+initAuthGate({ onAuthenticated: profile => { currentProfile = profile; } });
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
@@ -152,9 +156,10 @@ makeCompanion('АНДРЕЙ КУРАНТ',0x777e58,0x3e4544,0x302a25,false);
 makeCompanion('ЛЕРА МАНЧУК',0x9a5964,0x343b4b,0x4a3027,true);
 companions[0].group.position.set(-5,0,5);companions[1].group.position.set(19,0,8);
 function updateCompanions(dt){
+ const online=multiplayer.isConnected();
  const routes=[[new THREE.Vector3(-5,0,5),new THREE.Vector3(1,0,5),new THREE.Vector3(8,0,-5),new THREE.Vector3(8,0,4)],[new THREE.Vector3(19,0,8),new THREE.Vector3(18,0,5.8),new THREE.Vector3(1,0,-3),new THREE.Vector3(10,0,-5)]];
  for(let i=0;i<companions.length;i++){
-  const c=companions[i];c.group.visible=workshopActive;if(!workshopActive)continue;
+  const c=companions[i];c.group.visible=workshopActive&&!online;if(!workshopActive||online)continue;
   if(!c.destination){c.destination=routes[i][c.waypoint%routes[i].length].clone();c.waypoint++}
   const dx=c.destination.x-c.group.position.x,dz=c.destination.z-c.group.position.z,dist=Math.hypot(dx,dz);
   if(dist<.65){if(c.task){c.lastTask=c.task.title;c.task=null;c.destination=null;renderCrewPanel()}else c.destination=null}
@@ -165,11 +170,11 @@ function updateCompanions(dt){
 }
 const touchDevice=window.matchMedia('(pointer: coarse)').matches;
 let workshopActive=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0;
-const multiplayer=createMultiplayer({scene,THREE,player,isActive:()=>workshopActive});
+const multiplayer=createMultiplayer({scene,THREE,player,isActive:()=>workshopActive,getProfile:()=>currentProfile});
 const panel=document.querySelector('#panel'),welcome=document.querySelector('#welcome'),crosshair=document.querySelector('#crosshair'),target=document.querySelector('#target');
 function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
 let nearbyCrew=null;
-function nearestCrew(){let best=null,bestDist=3.25;for(const c of companions){const d=Math.hypot(c.group.position.x-player.position.x,c.group.position.z-player.position.z);if(d<bestDist){best=c;bestDist=d}}return best}
+function nearestCrew(){if(multiplayer.isConnected())return null;let best=null,bestDist=3.25;for(const c of companions){const d=Math.hypot(c.group.position.x-player.position.x,c.group.position.z-player.position.z);if(d<bestDist){best=c;bestDist=d}}return best}
 function pick(){if(ibcConsole.isOpen()||crewPanel.style.display==='block'){selected=null;target.style.opacity='0';return}nearbyCrew=nearestCrew();if(nearbyCrew){selected=null;target.textContent='E — поговорить с сотрудником';target.style.opacity='1';if(touchDevice)document.querySelector('#touch-interact').textContent='ПОГОВОРИТЬ';return}if(touchDevice)document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
 function interact(){if(ibcConsole.isOpen()||crewPanel.style.display==='block')return;nearbyCrew=nearestCrew();if(nearbyCrew){openCrewPanel(nearbyCrew);document.exitPointerLock?.();return}if(selected?.userData.inspect?.action==='ibc-console'){ibcConsole.open();panel.classList.add('hidden');document.exitPointerLock?.();return}if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
 
@@ -214,6 +219,7 @@ function showAmbientLine(entry,line){
  }
 }
 function updateAmbientDialogue(){
+ if(multiplayer.isConnected()){for(const entry of ambientLines){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}ambientCaption.style.display='none';ambientCaptionUntil=0;if('speechSynthesis' in window)window.speechSynthesis.cancel();return}
  const now=performance.now();
  for(const entry of ambientLines)if(entry.speaker.speechUntil&&now>entry.speaker.speechUntil){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}
  if(ambientCaptionUntil&&now>ambientCaptionUntil){ambientCaption.style.display='none';ambientCaptionUntil=0}
