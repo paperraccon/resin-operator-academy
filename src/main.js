@@ -453,10 +453,9 @@ function openPausePage(name){document.querySelectorAll('.pause-page').forEach(pa
 document.querySelectorAll('[data-open-page]').forEach(button=>button.addEventListener('click',()=>openPausePage(button.dataset.openPage)));
 document.querySelector('#pause-back').addEventListener('click',()=>openPausePage('home'));
 document.querySelector('#pause-save-data').addEventListener('click',async()=>{pauseStatus.textContent=await saveGameProgress()?'Прогресс сохранён в профиле.':'Не удалось сохранить. Проверь подключение.'});
-document.querySelector('#pause-save').addEventListener('click',async()=>{pauseStatus.textContent=await saveGameProgress()?'Прогресс сохранён в профиле.':'Не удалось сохранить. Проверь подключение.'});
 function pauseGame(){
  if(paused)return;
- paused=true;for(const k of Object.keys(keys))keys[k]=false;moveX=0;moveY=0;
+ paused=true;openPausePage('home');for(const k of Object.keys(keys))keys[k]=false;moveX=0;moveY=0;
  releasePointerLock();document.querySelector('#move-stick')?.style.setProperty('transform','translate(0,0)');
  pauseOverlay.style.display='grid';resetConfirm.style.display='none';resetWord.value='';resetAccept.disabled=true;pauseStatus.textContent='Нажми ESC или кнопку, чтобы продолжить.';
 }
