@@ -97,3 +97,6 @@ button.menu-card{cursor:pointer}.menu-card.active{border-color:#d5a45e;backgroun
 #touch-drive:disabled,#touch-camera:disabled{opacity:.35}
 #touch-drive:active,#touch-camera:active{background:#d6a35f;color:#172128}
 @media(min-width:701px){#touch-drive,#touch-camera{display:none}}
+
+/* Quiet relocation signature in the main menu */
+.city-move-stamp{display:inline-flex;align-items:center;gap:9px;margin-top:16px;padding:7px 11px;border:1px solid rgba(216,170,106,.24);border-left:2px solid rgba(216,170,106,.72);background:rgba(216,170,106,.045);color:#9eaaab;font:8px "IBM Plex Mono",monospace;letter-spacing:1.35px;opacity:.82;vertical-align:middle}.city-move-mark{display:grid;place-items:center;width:16px;height:16px;border:1px solid rgba(216,170,106,.35);border-radius:50%;color:#d8aa6a;font-size:10px;line-height:1}.city-move-stamp span:last-child{white-space:nowrap}@media(max-width:700px){.city-move-stamp{margin-top:13px;padding:6px 9px;font-size:7px;letter-spacing:1px}}
