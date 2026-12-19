@@ -93,7 +93,7 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile, 
     socket.onmessage=async event=>{
       let d;try{d=JSON.parse(event.data)}catch{return}
       if(d.type==='error'){status(d.message||'Не удалось подключиться.');onlineMode=false;if(connectReject){connectReject(new Error(d.message||'Не удалось подключиться.'));connectResolve=null;connectReject=null}closeSocket();return}
-      if(d.type==='room-created'||d.type==='room-joined'){selfId=d.id;roomCode=d.room;friendSession=d.room!=='CHEMIA01';onlineMode=true;connected=true;roomCount=Number.isFinite(d.count)?d.count:((d.peers||[]).length+1);for(const p of(d.peers||[]))await ensurePeer(p.id,p.name);hud.style.display='flex';$('online-hud-count').textContent='ОНЛАЙН: '+roomCount+' / 6';overlay.style.display='none';onJoined();if(connectResolve){connectResolve({roomId:roomCode});connectResolve=null;connectReject=null}return}
+      if(d.type==='room-created'||d.type==='room-joined'){selfId=d.id;roomCode=d.room;friendSession=d.room!=='CHEMIA01';onlineMode=true;connected=true;roomCount=Number.isFinite(d.count)?d.count:((d.peers||[]).length+1);for(const p of(d.peers||[])){const peer=await ensurePeer(p.id,p.name);if(p.position)peer.avatar.position.set(p.position.x,0,p.position.z);peer.avatar.rotation.y=Number(p.rotation)||0}if(d.spawnPosition){player.position.set(d.spawnPosition.x,0,d.spawnPosition.z)}hud.style.display='flex';$('online-hud-count').textContent='ОНЛАЙН: '+roomCount+' / 6';overlay.style.display='none';onJoined();if(connectResolve){connectResolve({roomId:roomCode});connectResolve=null;connectReject=null}return}
       if(d.type==='room-count'){roomCount=Number.isFinite(d.count)?d.count:0;rosterText();return}
       if(d.type==='peer-joined'){await ensurePeer(d.id,d.name);return}
       if(d.type==='peer-left'){removePeer(d.id);status('Участник вышел. Комната остаётся открытой.');return}
@@ -114,7 +114,7 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile, 
   function joinPrivateRoom(){const password=$('online-password').value;if(!password){status('Введи пароль комнаты.');$('online-password').focus();return}onlineMode=true;connect('join-global',password).catch(()=>{})}
   async function inviteFriend(guestId){
     if(connected&&!friendSession)throw new Error('Сначала выйди из общего онлайн-цеха.');
-    if(!connected){onlineMode=true;await connect('create-friend-room')}
+    if(!connected){onlineMode=true;await connect('create-friend-room',null,{position:{x:player.position.x,z:player.position.z}})}
     const response=await fetch('/api/invitations',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({guestId,roomId:roomCode})});
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Не удалось отправить приглашение.');return data;
   }
