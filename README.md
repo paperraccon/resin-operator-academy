@@ -1,20 +1,33 @@
 # Resin Operator Academy — Reactor Hall
 
-A browser-based 3D training prototype built with Three.js and Vite, with a Windows desktop installer powered by Electron.
+A browser-based 3D training simulator built with Three.js and Vite, with a Windows desktop installer powered by Electron.
+
+## Play in a browser
+
+Open the production web version:
+
+https://resin-operator-academy-web-production.up.railway.app
+
+Create an account or sign in to save your personal progress. The browser version and Windows app use the same online accounts and game services.
 
 ## Install on Windows
 
-1. Open the repository's **Actions** tab on GitHub.
-2. Select the latest successful **Build Windows installer** run.
-3. In **Artifacts**, download `Resin-Operator-Academy-Windows-Installer`.
-4. Extract the downloaded ZIP and run the `.exe` installer.
-5. Launch **Resin Operator Academy** from the desktop shortcut or Start menu.
+1. Open the project's [GitHub Releases](https://github.com/paperraccon/resin-operator-academy/releases).
+2. Download the latest file named `Resin.Operator.Academy.Setup.*.exe`.
+3. Run the installer and follow the instructions.
+4. Launch **Resin Operator Academy** from the desktop shortcut or Start menu.
 
-The installer is currently built for 64-bit Windows. The first build starts automatically after changes reach the `main` branch. It can also be started manually from the Actions tab with **Run workflow**.
+The installer is currently built for 64-bit Windows.
+
+### Automatic updates
+
+The installed Windows application checks GitHub Releases for a newer stable version when it starts. If an update is available, it downloads in the background and asks whether to restart and install it. If you choose **Later**, the update is installed when you next close the application.
+
+A new version must first be packaged and published as a GitHub Release, including the installer and updater metadata files. Updating the web version on Railway does not by itself update the Windows application.
 
 ## Run in a browser for development
 
-Requirements: Node.js 20.19+ or 22.12+.
+Requirements: Node.js 22.13 or newer.
 
 ```bash
 npm install
@@ -25,14 +38,14 @@ Open the local URL printed by Vite.
 
 ## Build the Windows installer locally
 
-On a Windows computer:
+On a Windows computer with Node.js 22.13 or newer:
 
 ```bash
 npm install
 npm run build:win
 ```
 
-The installer will be created in the `release` folder.
+The installer will be created in the `release` folder. Publishing a new Windows version also requires creating a GitHub Release and uploading the generated installer and updater metadata.
 
 ## Controls
 
@@ -42,7 +55,7 @@ The installer will be created in the `release` folder.
 - E — inspect the highlighted equipment.
 - Shift — move faster.
 - Esc — release mouse pointer.
-- Use the top-right graphics toggle to disable shadows and lower render resolution.
+- On touch devices, use the on-screen movement and look controls.
 
 ## Included
 
@@ -52,6 +65,7 @@ The installer will be created in the `release` folder.
 - Pipe runs, valves, gauges, service platform, stairs and safety rails.
 - Industrial hall frame, lighting and local control cabinets.
 - Equipment inspection cards.
+- Account-based progress saving and online multiplayer.
 
 ## Important
 
