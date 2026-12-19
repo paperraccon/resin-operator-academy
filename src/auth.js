@@ -32,8 +32,6 @@ export function initAuthGate({ onAuthenticated = () => {}, onBeforeLogout = () =
   chip.innerHTML = '<span id="profile-full-name"></span><button id="profile-logout" type="button">ВЫЙТИ</button>';
   const menuProfile = document.querySelector('#menu-profile');
   if (menuProfile) menuProfile.append(chip);
-  $('profile-logout')?.setAttribute('aria-label','Выйти из профиля');
-  $('profile-logout') && ($('profile-logout').textContent = 'ВЫЙТИ ИЗ ПРОФИЛЯ');
   chip.style.display = 'none';
 
   const $ = id => document.getElementById(id);
