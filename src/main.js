@@ -3,6 +3,7 @@ import './style.css';
 import { initTheory, getCompletedLessons, setCompletedLessons } from './theory.js';
 import './mission.js';
 import { createPlant } from './plant.js';
+import { addWorkshopDetail } from './workshop-detail.js';
 import { createIbcConsole } from './ibc-console.js';
 import { createMultiplayer } from './multiplayer.js';
 import { initAuthGate } from './auth.js';
@@ -22,18 +23,18 @@ const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,280);
 camera.position.set(0,1.68,13);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.12;
+renderer.toneMappingExposure=1.05;
 app.insertBefore(renderer.domElement,app.firstChild);
 
 const material=(color,metalness=0,roughness=.6)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 const M={concrete:material(0x606a6b,.12,.9),steel:material(0x9ba7a8,.82,.28),dark:material(0x303d42,.72,.4),paint:material(0x657d83,.55,.4),yellow:material(0xd5a13e,.25,.48),blue:material(0x557c89,.45,.36),orange:material(0xb8753b,.38,.42),white:material(0xd6dedc,.12,.55),black:material(0x171f22,.25,.55)};
 scene.add(new THREE.HemisphereLight(0xdce9ed,0x384347,1.35));
-const sun=new THREE.DirectionalLight(0xffe6c6,2.1);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(768,768);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe6c6,2.1);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-32;sun.shadow.camera.right=32;sun.shadow.camera.top=28;sun.shadow.camera.bottom=-24;sun.shadow.camera.near=.1;sun.shadow.camera.far=90;sun.shadow.bias=-0.00018;sun.shadow.normalBias=.025;scene.add(sun);
 const fill=new THREE.DirectionalLight(0xb4d5e0,.8);fill.position.set(15,12,-15);scene.add(fill);
 for(const [x,z,power] of [[-10,-7,48],[0,-7,55],[10,-7,48],[-10,8,35],[10,8,35]]){const l=new THREE.PointLight(0xffdfb1,power,18,2);l.position.set(x,7.2,z);scene.add(l)}
 
@@ -108,6 +109,7 @@ const physicalButton=cyl(scene,'physical control button',.085,.085,.12,[19,1.35,
 const physicalButtonHit=box(scene,'physical button target',[.55,.65,.55],[19,1.35,7.55],new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),false);
 register(physicalButtonHit,{title:'Кнопка учебного поста',type:'ОРГАНЫ УПРАВЛЕНИЯ',id:'PB-01',kind:'button',button:physicalButton,pressed:false,description:'Учебная кнопка с физическим нажатием. Нажатие переключает демонстрационный индикатор; реальным оборудованием игра не управляет.'});
 createPlant(scene,THREE,M,{box,cyl,pipe,plate});
+addWorkshopDetail(scene,THREE,M);
 
 // Wall-mounted IBC control terminal: the full sorting workflow runs on its 2D screen.
 {
@@ -499,10 +501,10 @@ if(touchDevice){
 document.querySelector('#touch-jump').addEventListener('click',()=>{if(workshopActive&&grounded&&!paused){jumpVelocity=6.4;grounded=false}});
 }
 let qualityLevel=(()=>{try{return localStorage.getItem('roa-graphics-quality')||'medium'}catch{return 'medium'}})();
-function applyGraphicsQuality(level){qualityLevel=['low','medium','high'].includes(level)?level:'medium';const config={low:{ratio:.78,shadows:false,map:512},medium:{ratio:1.15,shadows:true,map:768},high:{ratio:1.5,shadows:true,map:1024}}[qualityLevel];renderer.shadowMap.enabled=config.shadows;sun.shadow.mapSize.set(config.map,config.map);renderer.setPixelRatio(Math.min(devicePixelRatio,config.ratio));renderer.shadowMap.needsUpdate=true;try{localStorage.setItem('roa-graphics-quality',qualityLevel)}catch{}const selector=document.querySelector('#graphics-quality');if(selector)selector.value=qualityLevel}
+function applyGraphicsQuality(level){qualityLevel=['low','medium','high'].includes(level)?level:'medium';const config={low:{ratio:.85,shadows:false,map:512},medium:{ratio:1.25,shadows:true,map:1536},high:{ratio:1.6,shadows:true,map:2048}}[qualityLevel];renderer.shadowMap.enabled=config.shadows;sun.shadow.mapSize.set(config.map,config.map);renderer.setPixelRatio(Math.min(devicePixelRatio,config.ratio));renderer.shadowMap.needsUpdate=true;try{localStorage.setItem('roa-graphics-quality',qualityLevel)}catch{}const selector=document.querySelector('#graphics-quality');if(selector)selector.value=qualityLevel}
 applyGraphicsQuality(qualityLevel);
 const clock=new THREE.Clock();let lastFrameAt=0;
 function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrameAt<20)return;lastFrameAt=now;const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;if(moving&&now-lastStepAt>(sprint?270:390)){audio.footstep(sprint);lastStepAt=now}playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}if(!grounded||player.position.y>0){jumpVelocity-=18*dt;player.position.y+=jumpVelocity*dt;if(player.position.y<=0){player.position.y=0;jumpVelocity=0;grounded=true}}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}for(const hit of inspectables){const item=hit.userData.inspect;if(item?.kind==='pump'&&item.running)item.rotor.rotation.z+=dt*12}if(performance.now()<handActionUntil){const pulse=Math.sin((handActionUntil-performance.now())/520*Math.PI);firstPersonHands.position.z=-pulse*.22;firstPersonHands.rotation.x=-pulse*.18}else{firstPersonHands.position.z=0;firstPersonHands.rotation.x=0}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
 animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,qualityLevel==='low'?.78:qualityLevel==='high'?1.5:1.15))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,qualityLevel==='low'?.85:qualityLevel==='high'?1.6:1.25))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
