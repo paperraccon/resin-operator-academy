@@ -97,7 +97,7 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile, 
       if(d.type==='signal'){try{await handleSignal(d.from,d.signal||{})}catch(e){console.warn('WebRTC signal error',e)}}
     };
     socket.onerror=()=>status('Не удалось связаться с сервером. Проверь интернет и попробуй снова.');
-    socket.onclose=()=>{if(connected)status('Соединение с сервером потеряно.');closeSocket()};
+    socket.onclose=()=>{if(connected)status('Соединение с сервером потеряно.');onlineMode=false;closeSocket()};
   }
   async function toggleMic() {
     if(!connected)return;
