@@ -15,9 +15,63 @@ if (!existsSync(dataDir)) {
 }
 
 const cityMapPath = path.join(dataDir, 'mogilev-city.geojson');
-const cityBoundaryPath = path.join(dataDir, 'mogilev-boundary.geojson');
+const exportBoundaryPath = path.join(dataDir, 'mogilev-export-boundary.geojson');
+const districtBoundaryPath = path.join(dataDir, 'oktyabrsky-boundary.geojson');
+
+async function ensureOktyabrskyBoundary() {
+  if (existsSync(districtBoundaryPath) && statSync(districtBoundaryPath).size > 1000) return;
+  const query = '[out:json][timeout:35];relation["wikidata"="Q21863018"];out tags;';
+  let relation = null, lastError = null;
+  for (const endpoint of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+    try {
+      const result = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'ResinOperatorAcademy/1.0' },
+        body: 'data=' + encodeURIComponent(query),
+        signal: AbortSignal.timeout(45000)
+      });
+      if (!result.ok) throw new Error('Overpass HTTP ' + result.status);
+      const payload = await result.json();
+      const matches = (payload.elements || []).filter(item =>
+        item.type === 'relation' &&
+        item.tags?.boundary === 'administrative' &&
+        String(item.tags?.admin_level) === '9' &&
+        item.tags?.wikidata === 'Q21863018'
+      );
+      if (matches.length !== 1) throw new Error('Не удалось однозначно определить OSM-границу Октябрьского района.');
+      relation = matches[0];
+      break;
+    } catch (error) { lastError = error; }
+  }
+  if (!relation) throw new Error('Не удалось получить OSM-границу Октябрьского района: ' + (lastError?.message || 'unknown error'));
+
+  const lookupUrl = 'https://nominatim.openstreetmap.org/lookup?osm_ids=R' + relation.id + '&format=jsonv2&polygon_geojson=1';
+  const lookupResponse = await fetch(lookupUrl, {
+    headers: { 'User-Agent': 'ResinOperatorAcademy/1.0 (district map boundary)' },
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!lookupResponse.ok) throw new Error('Nominatim boundary lookup failed: HTTP ' + lookupResponse.status);
+  const lookup = await lookupResponse.json();
+  const geometry = lookup?.[0]?.geojson;
+  if (!geometry || !['Polygon', 'MultiPolygon'].includes(geometry.type)) {
+    throw new Error('OSM не вернул полигональную геометрию Октябрьского района.');
+  }
+  const feature = {
+    type: 'Feature',
+    properties: { name: 'Октябрьский район, Могилёв', osm_relation_id: relation.id, source: 'OpenStreetMap' },
+    geometry
+  };
+  const tempPath = districtBoundaryPath + '.tmp';
+  writeFileSync(tempPath, JSON.stringify(feature));
+  renameSync(tempPath, districtBoundaryPath);
+  console.log('Oktyabrsky district boundary ready:', relation.id, geometry.type);
+}
+
 async function ensureCityMap() {
-  if (existsSync(cityMapPath) && statSync(cityMapPath).size > 1000000) return;
+  if (existsSync(cityMapPath) && statSync(cityMapPath).size > 1000000) {
+    await ensureOktyabrskyBoundary();
+    return;
+  }
   const archiveUrl = 'https://raw.githubusercontent.com/paperraccon/resin-operator-academy/main/assets/maps/mogilev/Mogilev_Oktyabrsky_geojson_uid_8c14bcd3-8793-4093-b7a3-93ee13f19162.zip';
   const response = await fetch(archiveUrl, { headers: { 'User-Agent': 'ResinOperatorAcademy/1.0' } });
   if (!response.ok) throw new Error('OSM archive download failed: HTTP ' + response.status);
@@ -59,7 +113,8 @@ async function ensureCityMap() {
   const tempPath = cityMapPath + '.tmp';
   writeFileSync(tempPath, mapData);
   renameSync(tempPath, cityMapPath);
-  if (boundaryData) writeFileSync(cityBoundaryPath, boundaryData);
+  if (boundaryData) writeFileSync(exportBoundaryPath, boundaryData);
+  await ensureOktyabrskyBoundary();
   console.log('Mogilev OSM map ready:', parsed.features.length, 'features,', mapData.length, 'bytes');
 }
 
@@ -190,6 +245,12 @@ const server=http.createServer(async(req,res)=>{
     if (!existsSync(cityMapPath)) return json(res, 503, { error: 'Городская карта ещё загружается или недоступна.' });
     res.writeHead(200, { 'Content-Type': 'application/geo+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
     createReadStream(cityMapPath).pipe(res);
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/maps/oktyabrsky-boundary.geojson') {
+    if (!existsSync(districtBoundaryPath)) return json(res, 503, { error: 'Граница Октябрьского района ещё загружается или недоступна.' });
+    res.writeHead(200, { 'Content-Type': 'application/geo+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    createReadStream(districtBoundaryPath).pipe(res);
     return;
   }
   let pathname;try{pathname=decodeURIComponent(url.pathname)}catch{res.writeHead(400).end('Bad request');return}
