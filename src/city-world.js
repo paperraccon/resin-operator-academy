@@ -1,12 +1,13 @@
 // OpenStreetMap GeoJSON city-world renderer for Resin Operator Academy.
 // Builds batched geometry so tens of thousands of OSM features do not create tens of thousands of draw calls.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { WORLD_METERS_PER_UNIT } from './world-scale.js';
 
 export function createCityWorld(scene, THREE, options = {}) {
   const {
     url = '/maps/mogilev-city.geojson',
     center = [30.350597, 53.876159],
-    metersPerUnit = 1,
+    metersPerUnit = WORLD_METERS_PER_UNIT,
     maxFeatures = 90000,
     defaultBuildingHeight = 7,
     buildingColor = 0x788589,
