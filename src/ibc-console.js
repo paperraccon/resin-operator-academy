@@ -208,7 +208,7 @@ export function createIbcConsole() {
   $('ic-close').addEventListener('click',close);
   $('ic-restart').addEventListener('click',()=>newBatch());
   function openConsole(){if(!open){if(!grid.length&&completed<200&&lives>0)newBatch();open=true;root.classList.add('open');}}
-  function close(){open=false;root.classList.remove('open');if(timer){clearInterval(timer);timer=null;transfer=null;$('ic-impeller').classList.remove('running');}}
+  function close(){open=false;root.classList.remove('open');if(timer){clearInterval(timer);timer=null;resetConnections();}}
   function isOpen(){return open;}
   newBatch();
   function setBestScore(value){best=Math.max(0,Number(value)||0);renderHud();}
