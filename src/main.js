@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { initTheory, getCompletedLessons, setCompletedLessons } from './theory.js';
-import './mission.js';
+import { getMissionProgress, setMissionProgress } from './mission.js';
 import { createPlant } from './plant.js';
 import { addWorkshopDetail } from './workshop-detail.js';
 import { createIbcConsole } from './ibc-console.js';
@@ -386,14 +386,14 @@ async function loadGameProgress(){
    player.rotation.y=Number(savedWorld.player.rotation)||0;
    yaw=Number(savedWorld.camera?.yaw)||0;pitch=THREE.MathUtils.clamp(Number(savedWorld.camera?.pitch)||0,-1.2,1.2);
   }else{player.position.set(0,0,13);yaw=0;pitch=0}
-  setCompletedLessons(savedWorld?.theoryCompleted||[]);ibcConsole.setBestScore(savedWorld?.ibcBest||0);assessment.setProgress(savedWorld?.assessment||{});
+  setCompletedLessons(savedWorld?.theoryCompleted||[]);setMissionProgress(savedWorld?.mission||{});ibcConsole.setBestScore(savedWorld?.ibcBest||0);assessment.setProgress(savedWorld?.assessment||{});
   progressReady=true;
  }catch(error){console.error('Не удалось загрузить серверное сохранение:',error);throw error}
 }
 let saveChain=Promise.resolve();
 function saveGameProgress(){
  if(!currentProfile||!progressReady)return Promise.resolve(false);
- const onlineSession=multiplayer?.isOnlineMode();const savedPlayer=onlineSession?(savedWorld?.player||{x:0,y:0,z:13,rotation:0}):{x:player.position.x,y:player.position.y,z:player.position.z,rotation:player.rotation.y};const savedCamera=onlineSession?(savedWorld?.camera||{yaw:0,pitch:0}):{yaw,pitch};const data={version:1,savedAt:new Date().toISOString(),player:savedPlayer,camera:savedCamera,theoryCompleted:getCompletedLessons(),ibcBest:ibcConsole.getBestScore(),assessment:assessment.getProgress()};
+ const onlineSession=multiplayer?.isOnlineMode();const savedPlayer=onlineSession?(savedWorld?.player||{x:0,y:0,z:13,rotation:0}):{x:player.position.x,y:player.position.y,z:player.position.z,rotation:player.rotation.y};const savedCamera=onlineSession?(savedWorld?.camera||{yaw:0,pitch:0}):{yaw,pitch};const data={version:1,savedAt:new Date().toISOString(),player:savedPlayer,camera:savedCamera,theoryCompleted:getCompletedLessons(),mission:getMissionProgress(),ibcBest:ibcConsole.getBestScore(),assessment:assessment.getProgress()};
  const task=saveChain.then(async()=>{const response=await fetch('/api/progress',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({progress:data})});if(!response.ok)throw new Error('Сервер не принял сохранение.');savedWorld=data;return true});
  saveChain=task.catch(()=>{});return task.catch(error=>{console.error('Ошибка сохранения прогресса:',error);return false});
 }
