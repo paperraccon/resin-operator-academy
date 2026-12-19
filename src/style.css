@@ -88,3 +88,12 @@ button.menu-card{cursor:pointer}.menu-card.active{border-color:#d5a45e;backgroun
 #touch-teleport:active{background:#d6a35f;color:#172128}
 @media(min-width:701px){#touch-teleport{display:none}}
 @media(max-width:520px){.teleport-card{padding:21px}.teleport-card h2{font-size:26px}}
+
+/* Vehicle prototype controls */
+.vehicle-hud{position:fixed;z-index:35;left:50%;bottom:22px;transform:translateX(-50%);padding:10px 16px;border:1px solid rgba(214,165,94,.65);border-radius:4px;background:rgba(13,24,29,.9);color:#f0c27d;font:700 11px 'IBM Plex Mono',monospace;letter-spacing:1px;pointer-events:none;white-space:nowrap}
+#touch-drive,#touch-camera{position:absolute;right:max(22px,env(safe-area-inset-right));pointer-events:auto;touch-action:manipulation;border:1px solid #d5a45e;background:#17252be8;color:#f0c27d;padding:11px 13px;font:700 8px 'IBM Plex Mono';letter-spacing:.7px;border-radius:3px}
+#touch-drive{top:max(184px,calc(env(safe-area-inset-top) + 174px))}
+#touch-camera{top:max(230px,calc(env(safe-area-inset-top) + 220px))}
+#touch-drive:disabled,#touch-camera:disabled{opacity:.35}
+#touch-drive:active,#touch-camera:active{background:#d6a35f;color:#172128}
+@media(min-width:701px){#touch-drive,#touch-camera{display:none}}
