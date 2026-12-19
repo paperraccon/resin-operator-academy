@@ -90,7 +90,9 @@ const server=http.createServer(async(req,res)=>{
   createReadStream(file).pipe(res);
 });
 
-const PRIVATE_ROOM_CODE='CHEMIA01',PRIVATE_ROOM_PASSWORD=Buffer.from('химия','utf8');
+const PRIVATE_ROOM_CODE='CHEMIA01',roomPassword=process.env.ONLINE_ROOM_PASSWORD;
+if(!roomPassword)throw new Error('ONLINE_ROOM_PASSWORD must be configured on the server.');
+const PRIVATE_ROOM_PASSWORD=Buffer.from(roomPassword,'utf8');
 const rooms=new Map([[PRIVATE_ROOM_CODE,{players:new Map(),persistent:true}]]),wss=new WebSocketServer({noServer:true,maxPayload:8192});
 function send(client,data){if(client.readyState===WebSocket.OPEN)client.send(JSON.stringify(data))}
 function broadcastRoomCount(room){const count=room.players.size;for(const peer of room.players.values())send(peer,{type:'room-count',count,capacity:6})}
