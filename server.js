@@ -1,10 +1,11 @@
 import http from 'node:http';
-import { createReadStream, existsSync, statSync, mkdirSync } from 'node:fs';
+import { createReadStream, existsSync, statSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, createHash, scryptSync, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocketServer, WebSocket } from 'ws';
+import { inflateRawSync } from 'node:zlib';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
 const dataDir = process.env.DATA_DIR || (process.env.NODE_ENV === 'production' ? '/data' : path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'));
@@ -12,6 +13,56 @@ if (!existsSync(dataDir)) {
   if (process.env.NODE_ENV === 'production') throw new Error('Persistent /data volume is required for account storage.');
   mkdirSync(dataDir, { recursive: true });
 }
+
+const cityMapPath = path.join(dataDir, 'mogilev-city.geojson');
+const cityBoundaryPath = path.join(dataDir, 'mogilev-boundary.geojson');
+async function ensureCityMap() {
+  if (existsSync(cityMapPath) && statSync(cityMapPath).size > 1000000) return;
+  const archiveUrl = 'https://raw.githubusercontent.com/paperraccon/resin-operator-academy/main/assets/maps/mogilev/Mogilev_Oktyabrsky_geojson_uid_8c14bcd3-8793-4093-b7a3-93ee13f19162.zip';
+  const response = await fetch(archiveUrl, { headers: { 'User-Agent': 'ResinOperatorAcademy/1.0' } });
+  if (!response.ok) throw new Error('OSM archive download failed: HTTP ' + response.status);
+  const archive = Buffer.from(await response.arrayBuffer());
+  if (archive.length > 20000000) throw new Error('OSM archive is unexpectedly large.');
+  let eocd = -1;
+  for (let i = Math.max(0, archive.length - 65557); i <= archive.length - 22; i++) {
+    if (archive.readUInt32LE(i) === 0x06054b50) eocd = i;
+  }
+  if (eocd < 0) throw new Error('OSM ZIP directory is missing.');
+  const entries = archive.readUInt16LE(eocd + 10);
+  let cursor = archive.readUInt32LE(eocd + 16);
+  let mapData = null, boundaryData = null;
+  for (let i = 0; i < entries; i++) {
+    if (archive.readUInt32LE(cursor) !== 0x02014b50) throw new Error('OSM ZIP directory is invalid.');
+    const method = archive.readUInt16LE(cursor + 10);
+    const compressedSize = archive.readUInt32LE(cursor + 20);
+    const uncompressedSize = archive.readUInt32LE(cursor + 24);
+    const nameLength = archive.readUInt16LE(cursor + 28);
+    const extraLength = archive.readUInt16LE(cursor + 30);
+    const commentLength = archive.readUInt16LE(cursor + 32);
+    const localOffset = archive.readUInt32LE(cursor + 42);
+    const name = archive.subarray(cursor + 46, cursor + 46 + nameLength).toString('utf8');
+    if (name.endsWith('.geojson') && (name === 'Mogilev_Oktyabrsky.geojson' || name === 'clipping_boundary.geojson')) {
+      const localNameLength = archive.readUInt16LE(localOffset + 26);
+      const localExtraLength = archive.readUInt16LE(localOffset + 28);
+      const start = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = archive.subarray(start, start + compressedSize);
+      const data = method === 8 ? inflateRawSync(compressed) : method === 0 ? Buffer.from(compressed) : null;
+      if (!data || data.length !== uncompressedSize) throw new Error('OSM ZIP entry could not be extracted: ' + name);
+      if (name === 'Mogilev_Oktyabrsky.geojson') mapData = data;
+      else boundaryData = data;
+    }
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  if (!mapData || mapData.length < 1000000 || mapData.length > 100000000) throw new Error('OSM GeoJSON is missing or has an invalid size.');
+  const parsed = JSON.parse(mapData.toString('utf8'));
+  if (parsed.type !== 'FeatureCollection' || !Array.isArray(parsed.features) || parsed.features.length < 10000) throw new Error('OSM GeoJSON validation failed.');
+  const tempPath = cityMapPath + '.tmp';
+  writeFileSync(tempPath, mapData);
+  renameSync(tempPath, cityMapPath);
+  if (boundaryData) writeFileSync(cityBoundaryPath, boundaryData);
+  console.log('Mogilev OSM map ready:', parsed.features.length, 'features,', mapData.length, 'bytes');
+}
+
 const dbPath = path.join(dataDir, 'academy.sqlite');
 const db = new DatabaseSync(dbPath);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
@@ -135,6 +186,12 @@ async function handleApi(req,res,url) {
 const server=http.createServer(async(req,res)=>{
   let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400).end('Bad request');return}
   if(url.pathname.startsWith('/api/'))return handleApi(req,res,url).catch(error=>{console.error('API request failed:',error);if(!res.headersSent)json(res,500,{error:'Внутренняя ошибка сервера.'});else res.destroy();});
+  if (req.method === 'GET' && url.pathname === '/maps/mogilev-city.geojson') {
+    if (!existsSync(cityMapPath)) return json(res, 503, { error: 'Городская карта ещё загружается или недоступна.' });
+    res.writeHead(200, { 'Content-Type': 'application/geo+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    createReadStream(cityMapPath).pipe(res);
+    return;
+  }
   let pathname;try{pathname=decodeURIComponent(url.pathname)}catch{res.writeHead(400).end('Bad request');return}
   const requested=path.resolve(root,pathname==='/'?'index.html':'.'+pathname);
   if(!requested.startsWith(root+path.sep)&&requested!==path.join(root,'index.html')){res.writeHead(403).end('Forbidden');return}
@@ -199,4 +256,5 @@ server.on('upgrade',(request,socket,head)=>{
 });
 if(!existsSync(root)){console.error('Build directory "dist" not found. Run "npm run build:web" first.');process.exit(1)}
 const port=Number(process.env.PORT||8080);
+await ensureCityMap().catch(error => console.error('Mogilev OSM map setup failed:', error));
 server.listen(port,'0.0.0.0',()=>console.log('Resin Operator Academy is listening on port '+port));
