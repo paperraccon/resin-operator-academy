@@ -221,12 +221,12 @@ export function createPlant(scene, THREE, M, helpers) {
   pump(73,32,'FW-P02');
   pipe(scene,[[62,1.2,24],[58,1.2,24],[58,1.2,12],[50,1.2,12],[40,1.2,12]],.12,red);
   // Marked vehicle circulation and a truck inspection / weighbridge lane.
-  box(scene,'truck weighbridge',[15,.18,4.2],[0,.16,56],dark);
-  box(scene,'weighbridge deck',[14.4,.12,3.5],[0,.31,56],steel);
+  box(scene,'truck weighbridge',[15,.18,4.2],[0,.16,61],dark);
+  box(scene,'weighbridge deck',[14.4,.12,3.5],[0,.31,61],steel);
   for(const x of [-5.5,5.5]){
-    box(scene,'weighbridge sensor housing',[.45,.38,.55],[x,.5,56],yellow);
+    box(scene,'weighbridge sensor housing',[.45,.38,.55],[x,.5,61],yellow);
   }
-  sign('КОНТРОЛЬ ВЪЕЗДА И ВЕСОВАЯ',0,53,3.6);
+  sign('КОНТРОЛЬ ВЪЕЗДА И ВЕСОВАЯ',0,58.2,3.6);
   // Clearly marked pedestrian crossing between the southern service areas.
   for(let x=-8;x<=8;x+=2)box(scene,'pedestrian crossing stripe',[.9,.025,3.2],[x,.105,12],pale,false);
 
