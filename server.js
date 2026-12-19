@@ -79,7 +79,8 @@ async function handleApi(req,res,url) {
     const id=randomUUID();inviteCreate.run(id,profile.id,guestId,roomId,'pending',now,now+90000);
     return json(res,201,{ok:true,id,expiresAt:now+90000});
   }
-  const inviteAction=url.pathname.match(new RegExp('^/api/invitations/([0-9a-f-]+)/(accept|decline)
+  const inviteParts=url.pathname.split('/');
+  const inviteAction=inviteParts.length===5&&inviteParts[1]==='api'&&inviteParts[2]==='invitations'&&inviteParts[3].length===36&&['accept','decline'].includes(inviteParts[4])?[null,inviteParts[3],inviteParts[4]]:null;
   if(inviteAction&&req.method==='POST'){
     if(!sameOrigin(req))return json(res,403,{error:'Недопустимый источник запроса.'});
     const invite=inviteById.get(inviteAction[1]);
