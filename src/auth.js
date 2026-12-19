@@ -16,7 +16,7 @@ export function initAuthGate({ onAuthenticated = () => {}, onBeforeLogout = () =
     '#auth-card button:disabled{opacity:.55;cursor:wait}#auth-submit{width:100%;margin-top:19px}',
     '#auth-switch{display:block;width:100%;margin-top:10px;background:transparent!important;color:#e8c28c!important;border-color:#637177!important}',
     '#auth-message{min-height:18px;margin-top:12px;color:#f0bd83;font-size:12px;line-height:1.4}',
-    '#profile-chip{display:flex;align-items:center;gap:10px;color:#e6d0ad;font-size:12px}',
+    '#profile-chip{display:flex;align-items:center;gap:10px;color:#e6d0ad;font-size:12px;padding:10px 13px;margin-top:18px;width:max-content;max-width:100%;background:#101b22c9;border:1px solid #d5a45e55}',
     '#profile-chip button{background:#1b2b32;color:#e8c28c;border:1px solid #637177;padding:7px 10px;cursor:pointer}',
     '@media(max-width:560px){#auth-card{padding:22px}#auth-card h1{font-size:25px}}'
   ].join('');
@@ -30,8 +30,10 @@ export function initAuthGate({ onAuthenticated = () => {}, onBeforeLogout = () =
   const chip = document.createElement('div');
   chip.id = 'profile-chip';
   chip.innerHTML = '<span id="profile-full-name"></span><button id="profile-logout" type="button">ВЫЙТИ</button>';
-  const topActions = document.querySelector('.top-actions');
-  if (topActions) topActions.insertBefore(chip, topActions.firstChild);
+  const menuProfile = document.querySelector('#menu-profile');
+  if (menuProfile) menuProfile.append(chip);
+  $('profile-logout')?.setAttribute('aria-label','Выйти из профиля');
+  $('profile-logout') && ($('profile-logout').textContent = 'ВЫЙТИ ИЗ ПРОФИЛЯ');
   chip.style.display = 'none';
 
   const $ = id => document.getElementById(id);
