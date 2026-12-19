@@ -54,7 +54,6 @@ function render(message = '') {
 
 function start() {
   active = true;
-  current = 0;
   lastId = '';
   hud.style.display = 'block';
   render('Миссия началась. Найди первый объект.');
@@ -77,6 +76,7 @@ if (idNode) {
     lastId = id;
     if (id === steps[current].id) {
       current += 1;
+      window.dispatchEvent(new Event('roa-progress-change'));
       render(current >= steps.length
         ? 'Все цели выполнены!'
         : `Цель выполнена: ${steps[current - 1].id}. Следующая цель открыта.`);
@@ -84,4 +84,11 @@ if (idNode) {
       toast.textContent = `Объект ${id} осмотрен. Текущая цель: ${steps[current].id}.`;
     }
   }).observe(idNode, { childList: true, characterData: true, subtree: true });
+}
+
+export function getMissionProgress() { return { current }; }
+export function setMissionProgress(value = {}) {
+  const next = Number(value.current);
+  current = Number.isInteger(next) ? Math.max(0, Math.min(steps.length, next)) : 0;
+  render();
 }
