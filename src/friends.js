@@ -62,13 +62,14 @@ export function initFriendSystem({ getProfile, multiplayer }) {
     const actions = document.createElement('div');
     actions.className = 'friend-toast-actions';
     const accept = document.createElement('button');
+    let invitationAccepted = false;
     accept.textContent = 'ПРИСОЕДИНИТЬСЯ';
     const decline = document.createElement('button');
     decline.className = 'secondary'; decline.textContent = 'ОТКЛОНИТЬ';
     accept.addEventListener('click', async () => {
       accept.disabled = decline.disabled = true;
       try {
-        await api('/invitations/' + invite.id + '/accept', { method: 'POST', body: '{}' });
+        if (!invitationAccepted) { await api('/invitations/' + invite.id + '/accept', { method: 'POST', body: '{}' }); invitationAccepted = true; }
         detail.textContent = 'Подключаемся к цеху…';
         await multiplayer.joinInvite(invite.id);
         card.remove();
