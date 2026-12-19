@@ -541,7 +541,7 @@ document.addEventListener('keydown',e=>{
  if(paused)return;
  if(e.code==='KeyE'&&!panel.classList.contains('hidden')){closeInfo(true);return}
  if(e.code==='KeyE'&&crewPanel.style.display==='block'){closeCrewPanel(true);return}
- if(e.code==='KeyF'&&workshopActive){setFlightMode(!flightMode);return}if(e.code==='Space'){e.preventDefault();if(flightMode){keys.Space=true;return}if(workshopActive&&grounded&&!paused&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){jumpVelocity=6.4;grounded=false}}if(e.code==='KeyG'&&carriedItem){dropCarriedItem();return}keys[e.code]=true;if(e.code==='KeyE')interact();
+ if(e.code==='KeyF'&&workshopActive&&!e.repeat){setFlightMode(!flightMode);return}if(e.code==='Space'){e.preventDefault();if(flightMode){keys.Space=true;return}if(workshopActive&&grounded&&!paused&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){jumpVelocity=6.4;grounded=false}}if(e.code==='KeyG'&&carriedItem){dropCarriedItem();return}keys[e.code]=true;if(e.code==='KeyE')interact();
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Escape')ignoreEscapeUntilKeyup=false});
 document.querySelector('#touch-flight').addEventListener('click',()=>setFlightMode(!flightMode));
