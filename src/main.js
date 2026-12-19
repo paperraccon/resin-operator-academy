@@ -8,7 +8,7 @@ import { createMultiplayer } from './multiplayer.js';
 import { initAuthGate } from './auth.js';
 
 let currentProfile = null;
-initAuthGate({ onAuthenticated: profile => { currentProfile = profile; loadGameProgress(); } });
+initAuthGate({ onAuthenticated: async profile => { currentProfile = profile; await loadGameProgress(); }, onBeforeLogout: saveGameProgress });
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
