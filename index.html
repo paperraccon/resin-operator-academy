@@ -12,8 +12,9 @@
     <header class="topbar">
       <div class="brand"><span class="mark">RO</span><div><b>RESIN OPERATOR</b><small>ACADEMY · TRAINING SIMULATOR</small></div></div>
       <div class="status"><i></i> УЧЕБНЫЙ РЕЖИМ <span>│</span> RESIN OPERATOR ACADEMY</div>
-      <div class="top-actions"><button id="back-menu" class="quality" style="display:none">← МЕНЮ</button><button id="quality" class="quality">ГРАФИКА: СРЕДНЯЯ</button></div>
+      <div class="top-actions"></div>
     </header>
+    <button id="back-menu" type="button" aria-hidden="true" tabindex="-1">← МЕНЮ</button>
     <div id="crosshair"><i></i><b></b></div>
     <div id="hint">WASD — движение <span>•</span> мышь — обзор <span>•</span> E — взаимодействовать <span>•</span> ESC — курсор</div>
     <div id="target"></div>
@@ -21,6 +22,7 @@
       <div id="look-zone" aria-label="Проведите пальцем, чтобы повернуть камеру"><span>ОБЗОР</span></div>
       <div id="move-pad" aria-label="Джойстик движения"><div id="move-stick"></div><small>ДВИЖЕНИЕ</small></div>
       <button id="touch-interact" type="button">ОСМОТРЕТЬ</button>
+      <button id="touch-jump" type="button">ПРЫЖОК</button>
     </div>
 
     <section id="main-menu" class="main-menu">
@@ -28,6 +30,7 @@
         <small class="eyebrow">ЦИФРОВАЯ АКАДЕМИЯ · ВЕРСИЯ 0.1.1</small>
         <h1>Resin Operator<br><em>Academy</em></h1>
         <p>Учись. Исследуй. Становись увереннее в производственной среде.</p>
+        <div id="menu-profile" aria-live="polite"></div>
       </div>
       <div class="menu-grid">
         <button class="menu-card active" id="open-workshop"><span class="card-number">01 / ПРАКТИКА</span><b>3D-тренажёр</b><small>Исследуй завод: участки КФ-смол, ФФ-смол и формалина</small><span class="card-action">ОТКРЫТЬ ЦЕХ ↗</span></button>
