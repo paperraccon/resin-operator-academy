@@ -349,4 +349,61 @@ export function createPlant(scene, THREE, M, helpers) {
     box(scene,'perimeter fence rail',[.08,.09,3.9],[x,1.95,z+2],steel,false);
     box(scene,'perimeter fence rail',[.08,.09,3.9],[x,.65,z+2],steel,false);
   }
+
+  // Cooling-water and wastewater treatment block: essential shared plant utilities.
+  // Training-scale visual representation; not a process or environmental engineering drawing.
+  slab(83,-78,34,32);
+  sign('ОБОРОТНОЕ ВОДОСНАБЖЕНИЕ',83,-62,6.2);
+  // Two induced-draft cooling cells with visible fan decks and louvred sides.
+  for(const [x,z] of [[74,-76],[84,-76]]){
+    box(scene,'cooling tower basin',[8,.7,8],[x,.42,z],steel);
+    box(scene,'cooling tower louvre body',[7.2,5.8,7.2],[x,3.55,z],pale);
+    for(let y=1.1;y<=5.7;y+=.8){
+      for(const side of [-1,1]){
+        box(scene,'cooling tower louvre',[7.25,.12,.12],[x,y,z+side*3.62],steel);
+        box(scene,'cooling tower louvre',[.12,.12,7.25],[x+side*3.62,y,z],steel);
+      }
+    }
+    box(scene,'cooling tower fan deck',[7.8,.3,7.8],[x,6.55,z],dark);
+    cyl(scene,'cooling tower fan hub',.55,.55,.65,[x,7.0,z],yellow,20);
+    for(let a=0;a<6;a++){
+      const blade=box(scene,'cooling tower fan blade',[.18,.08,2.4],[x,7.02,z+1.25],pale);
+      blade.rotation.y=a*Math.PI/3;
+    }
+    box(scene,'cooling tower drift eliminator',[7.1,.18,7.1],[x,7.45,z],steel);
+  }
+  // Make-up water tanks and water-treatment skid.
+  tank(96,-70,2.2,5.2,'WT-01',pale);
+  tank(96,-84,2.2,5.2,'WT-02',pale);
+  canopy(96,-77,11,22,6.5);
+  sign('ВОДОПОДГОТОВКА',96,-64.5,5.2);
+  for(const x of [92,97,102]){
+    box(scene,'water treatment filter vessel',[1.3,3.4,1.3],[x,1.9,-77],steel);
+    cyl(scene,'filter top cap',.72,.72,.24,[x,3.72,-77],dark,18);
+    pipe(scene,[[x,3.9,-77],[x,4.6,-77],[x+1,4.6,-77]],.065,blue);
+  }
+  pump(91,-90,'P-WT01');
+  pump(101,-90,'P-WT02');
+  pipe(scene,[[74,1.2,-76],[68,1.2,-76],[68,1.2,-54],[59,1.2,-44]],.14,blue);
+  pipe(scene,[[84,1.5,-76],[87,1.5,-76],[87,1.5,-54],[45,1.5,-44]],.11,orange);
+
+  // Industrial wastewater collection, equalisation and clarification.
+  slab(82,-101,38,19);
+  sign('ОЧИСТНЫЕ СООРУЖЕНИЯ',82,-92,5.6);
+  for(const [x,z,label] of [[69,-103,'WW-01'],[81,-103,'WW-02'],[93,-103,'WW-03']]){
+    box(scene,'wastewater basin wall',[10,.8,8],[x,.4,z],steel);
+    box(scene,'wastewater basin water',[9.35,.08,7.35],[x,.84,z],glass,false);
+    for(let dx=-3;dx<=3;dx+=1.5){
+      box(scene,'wastewater aeration bridge',[.12,.16,7.5],[x+dx,1.1,z],dark);
+    }
+    box(scene,'wastewater basin ID plate',[2.2,.65,.12],[x,1.45,z-4.1],yellow);
+    // Aeration pipe header and diffuser drops are visual only.
+    pipe(scene,[[x-3,1.25,z],[x,1.25,z],[x+3,1.25,z]],.06,blue);
+  }
+  box(scene,'wastewater operator shelter',[7,3.2,5],[105,1.8,-101],green);
+  box(scene,'wastewater shelter roof',[7.4,.25,5.4],[105,3.55,-101],dark);
+  pump(102,-108,'P-WW01');
+  pump(111,-108,'P-WW02');
+  pipe(scene,[[69,1.5,-98],[69,2.2,-91],[82,2.2,-91],[82,1.5,-88]],.12,blue);
+  pipe(scene,[[93,1.5,-98],[93,2.2,-91],[102,2.2,-91]],.1,orange);
 }
