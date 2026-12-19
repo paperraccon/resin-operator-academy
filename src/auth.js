@@ -43,6 +43,8 @@ export function initAuthGate({ onAuthenticated = () => {} } = {}) {
     $('auth-description').textContent = mode === 'register' ? 'Укажи имя и фамилию. Этот профиль будет использоваться в игре и онлайн-комнатах.' : 'Войди в свой профиль, чтобы открыть учебные разделы и онлайн-цех.';
     $('auth-name-fields').style.display = mode === 'register' ? 'block' : 'none';
     $('auth-login-fields').style.display = mode === 'login' ? 'block' : 'none';
+    $('auth-first').required = mode === 'register'; $('auth-last').required = mode === 'register';
+    $('auth-login-first').required = mode === 'login'; $('auth-login-last').required = mode === 'login';
     $('auth-password').autocomplete = mode === 'register' ? 'new-password' : 'current-password';
     $('auth-password').value = '';
     $('auth-submit').textContent = mode === 'register' ? 'ЗАРЕГИСТРИРОВАТЬСЯ' : 'ВОЙТИ';
