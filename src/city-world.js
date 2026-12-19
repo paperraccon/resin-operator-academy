@@ -127,7 +127,7 @@ export function createCityWorld(scene, THREE, options = {}) {
     }
     if (!tags.building || tags.building === 'no') return;
     const levels = Number(tags['building:levels']);
-    const taggedHeight = Number.parseFloat(String(tags.height || '').replace(/[^\\d.]/g, ''));
+    const taggedHeight = Number.parseFloat(String(tags.height || '').replace(/[^\d.]/g, ''));
     const height = Number.isFinite(taggedHeight) && taggedHeight > 0
       ? taggedHeight
       : (Number.isFinite(levels) && levels > 0 ? levels * 3 : defaultBuildingHeight);
