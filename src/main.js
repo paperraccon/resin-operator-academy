@@ -196,12 +196,14 @@ const multiplayer=createMultiplayer({scene,THREE,player,isActive:()=>workshopAct
 friendSystem=initFriendSystem({getProfile:()=>currentProfile,multiplayer});
 if(currentProfile)friendSystem.start();
 const panel=document.querySelector('#panel'),welcome=document.querySelector('#welcome'),crosshair=document.querySelector('#crosshair'),target=document.querySelector('#target');
-function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.remove('hidden')}
+function showInfo(d){document.querySelector('#item-title').textContent=d.title;document.querySelector('#item-type').textContent=d.type;document.querySelector('#item-description').textContent=d.description;document.querySelector('#item-id').textContent=d.id;panel.classList.add('quick-info');panel.classList.remove('hidden')}
+function closeInfo(relock=true){panel.classList.add('hidden');panel.classList.remove('quick-info');if(relock&&workshopActive&&!touchDevice&&!paused&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block')renderer.domElement.requestPointerLock?.()}
+function closeCrewPanel(relock=true){crewPanel.style.display='none';activeCrew=null;if(relock&&workshopActive&&!touchDevice&&!paused&&!ibcConsole.isOpen())renderer.domElement.requestPointerLock?.()}
 let nearbyCrew=null;
 function nearestCrew(){if(multiplayer.isOnlineMode())return null;let best=null,bestDist=3.25;for(const c of companions){const d=Math.hypot(c.group.position.x-player.position.x,c.group.position.z-player.position.z);if(d<bestDist){best=c;bestDist=d}}return best}
 function pick(){if(ibcConsole.isOpen()||crewPanel.style.display==='block'){selected=null;target.style.opacity='0';return}nearbyCrew=nearestCrew();if(nearbyCrew){selected=null;target.textContent='E — поговорить с сотрудником';target.style.opacity='1';if(touchDevice)document.querySelector('#touch-interact').textContent='ПОГОВОРИТЬ';return}if(touchDevice)document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?(selected.userData.inspect.kind==='valve'?'E — повернуть маховик · '+selected.userData.inspect.title:selected.userData.inspect.kind==='button'?'E — нажать · '+selected.userData.inspect.title:selected.userData.inspect.kind==='pump'?'E — запуск / остановка · '+selected.userData.inspect.title:selected.userData.inspect.kind==='hatch'?'E — открыть / закрыть · '+selected.userData.inspect.title:selected.userData.inspect.kind==='pickup'?'E — поднять · '+selected.userData.inspect.title:selected.userData.inspect.title):'';target.style.opacity=selected?'1':'0'}
 function dropCarriedItem(){if(!carriedItem)return;const item=carriedItem;camera.remove(item.group);scene.add(item.group);const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));item.group.position.copy(player.position).addScaledVector(forward,1.25);item.group.position.y=0;item.group.rotation.set(0,yaw,0);item.hit.visible=true;carriedItem=null;target.textContent='Бочка установлена';audio.click()}
-function interact(){if(ibcConsole.isOpen()||crewPanel.style.display==='block')return;nearbyCrew=nearestCrew();if(nearbyCrew){openCrewPanel(nearbyCrew);releasePointerLock();return}if(selected?.userData.inspect?.action==='ibc-console'){ibcConsole.open();panel.classList.add('hidden');releasePointerLock();return}if(selected){const data=selected.userData.inspect;if(data.kind==='valve'){data.open=!data.open;data.wheel.rotation.z+=Math.PI/2;target.textContent=data.title+' · '+(data.open?'ОТКРЫТ':'ЗАКРЫТ');handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='pump'){data.running=!data.running;data.motor.material.color.setHex(data.running?0x5ca879:0x657d83);target.textContent=data.title+' · '+(data.running?'РАБОТАЕТ':'ОСТАНОВЛЕН');handActionUntil=performance.now()+420;audio.click();return}if(data.kind==='hatch'){data.open=!data.open;data.hinge.rotation.x=data.open?-1.15:0;target.textContent=data.title+' · '+(data.open?'ОТКРЫТ':'ЗАКРЫТ');handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='pickup'&&!carriedItem){data.group.parent?.remove(data.group);camera.add(data.group);data.group.position.set(.34,-.42,-.82);data.group.rotation.set(0,0,0);data.hit.visible=false;carriedItem=data;target.textContent='Бочка поднята · G — поставить';handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='button'){data.pressed=!data.pressed;data.button.position.z=data.pressed?7.59:7.55;data.button.material.color.setHex(data.pressed?0x5ca879:0x9b493e);target.textContent=data.title+' · '+(data.pressed?'НАЖАТА':'ОТПУЩЕНА');handActionUntil=performance.now()+420;audio.click();return}showInfo(data);handActionUntil=performance.now()+420;releasePointerLock()}}
+function interact(){if(ibcConsole.isOpen()||crewPanel.style.display==='block')return;nearbyCrew=nearestCrew();if(nearbyCrew){openCrewPanel(nearbyCrew);releasePointerLock();return}if(selected?.userData.inspect?.action==='ibc-console'){ibcConsole.open();panel.classList.add('hidden');releasePointerLock();return}if(selected){const data=selected.userData.inspect;if(data.kind==='valve'){data.open=!data.open;data.wheel.rotation.z+=Math.PI/2;target.textContent=data.title+' · '+(data.open?'ОТКРЫТ':'ЗАКРЫТ');handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='pump'){data.running=!data.running;data.motor.material.color.setHex(data.running?0x5ca879:0x657d83);target.textContent=data.title+' · '+(data.running?'РАБОТАЕТ':'ОСТАНОВЛЕН');handActionUntil=performance.now()+420;audio.click();return}if(data.kind==='hatch'){data.open=!data.open;data.hinge.rotation.x=data.open?-1.15:0;target.textContent=data.title+' · '+(data.open?'ОТКРЫТ':'ЗАКРЫТ');handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='pickup'&&!carriedItem){data.group.parent?.remove(data.group);camera.add(data.group);data.group.position.set(.34,-.42,-.82);data.group.rotation.set(0,0,0);data.hit.visible=false;carriedItem=data;target.textContent='Бочка поднята · G — поставить';handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='button'){data.pressed=!data.pressed;data.button.position.z=data.pressed?7.59:7.55;data.button.material.color.setHex(data.pressed?0x5ca879:0x9b493e);target.textContent=data.title+' · '+(data.pressed?'НАЖАТА':'ОТПУЩЕНА');handActionUntil=performance.now()+420;audio.click();return}showInfo(data);handActionUntil=performance.now()+420}}
 
 const crewPanel=document.createElement('div');
 crewPanel.id='crew-panel';crewPanel.style.cssText='display:none;position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 28px));max-height:80vh;overflow:auto;background:rgba(13,25,31,.97);border:1px solid #c99a55;border-radius:12px;padding:18px;color:#edf1ef;font:15px Arial;box-shadow:0 12px 45px #0009';
@@ -215,7 +217,7 @@ function openCrewPanel(c){
  for(const [title,x,z] of choices){const button=document.createElement('button');button.textContent='Поручить: '+title;button.style.cssText='padding:12px;background:#38535b;color:white;border:1px solid #71919a;border-radius:7px;text-align:left';button.onclick=()=>{c.task={title,status:'Выполняется'};c.destination=new THREE.Vector3(x,0,z);document.querySelector('#crew-dialogue').textContent='Принято. Выполню и доложу.';renderCrewPanel()};actions.appendChild(button)}
  const talk=document.createElement('button');talk.textContent='Поговорить';talk.style.cssText='padding:12px;background:#8a6537;color:white;border:0;border-radius:7px';talk.onclick=()=>{const lines=c===companions[0]?['Я не виноват! Я просто рядом стоял, а химия сама начала!','Манчуку доложите: я работаю. Ну… морально.','Если смола застынет, запишите меня в штат как памятник.']:c===companions[1]?['Коля Манчук опять назначил меня ответственным. Я требую доплату за драму.','По химии всё ясно. По решениям директора — отдельная диссертация.','Сначала анализ, потом выводы. А потом уже ищем, кто опять всё перепутал.']:['Коля Манчук, ваш директорский план опять состоит из слова «разберёмся»?','КФ, ФФ, формалин — всё понятно. Непонятно только, кто сегодня думает.','Я бы объяснила реакцию, но боюсь, директор опять спросит, можно ли её уговорить.'];document.querySelector('#crew-dialogue').textContent=lines[Math.floor(Math.random()*lines.length)];audio.speak(c===companions[0]?'Коля Пробирка':c===companions[1]?'Андрей Смола':'Лера Формальдегид',document.querySelector('#crew-dialogue').textContent)};actions.appendChild(talk);renderCrewPanel();
 }
-document.querySelector('#crew-close').addEventListener('click',()=>{crewPanel.style.display='none';activeCrew=null});
+document.querySelector('#crew-close').addEventListener('click',()=>closeCrewPanel(true));
 crewPanel.addEventListener('pointerdown',e=>e.stopPropagation());crewPanel.addEventListener('click',e=>e.stopPropagation());
 
 const ambientCaption=document.createElement('div');
@@ -409,40 +411,56 @@ backMenu.addEventListener('click',async()=>{dropCarriedItem();const saved=await 
 const pauseStyle=document.createElement('style');
 pauseStyle.textContent=`
 #pause-overlay{position:fixed;inset:0;z-index:9500;display:none;place-items:center;padding:18px;background:#050b10d9;font-family:Arial,sans-serif;color:#eef3f4}
-#pause-card{width:min(430px,100%);max-height:calc(100vh - 36px);overflow-y:auto;box-sizing:border-box;padding:26px;background:linear-gradient(145deg,#1b2b32,#10191e);border:1px solid #bd9054;box-shadow:0 24px 80px #000b}
+#pause-card{width:min(520px,100%);max-height:calc(100vh - 36px);overflow:hidden;box-sizing:border-box;padding:24px;background:linear-gradient(145deg,#1b2b32,#10191e);border:1px solid #bd9054;box-shadow:0 24px 80px #000b}
 #pause-card .pause-kicker{font-size:10px;letter-spacing:2px;color:#d9ae70}
-#pause-card h2{font-size:28px;margin:12px 0 18px}
+#pause-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 18px}
+#pause-top h2{font-size:25px;margin:0}
+#pause-back{width:auto!important;margin:0!important;padding:9px 13px!important}
 #pause-card button{width:100%;margin-top:9px;padding:13px;border:1px solid #c99a55;background:#d6a35f;color:#172128;font-weight:700;cursor:pointer}
 #pause-card button.secondary{background:#1b2b32;color:#e8c28c;border-color:#637177}
+#pause-card button.pause-nav{display:flex;justify-content:space-between;align-items:center;text-align:left;background:#14232a;color:#edf3f2;border-color:#50636a}
+#pause-card button.pause-nav small{color:#d9ae70;font-weight:400}
 #pause-status{min-height:17px;margin-top:12px;color:#aebdc0;font-size:12px;line-height:1.45}
-#pause-card .pause-section{margin-top:16px;padding-top:14px;border-top:1px solid #ffffff20}
-#pause-card .pause-section-title{display:block;color:#d9ae70;font-size:10px;letter-spacing:1.5px;margin-bottom:9px}
-#graphics-options{display:none;margin-top:10px;padding:12px;background:#0d171c;border:1px solid #52636a}
-#graphics-options.open{display:block}
+.pause-page{display:none;max-height:min(56vh,520px);overflow-y:auto;padding-right:3px}
+.pause-page.active{display:block}
+.pause-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.pause-grid button{margin:0;min-height:76px}
+.pause-grid button b{display:block;font-size:12px}
+.pause-grid button small{display:block;margin-top:6px;color:#a9b8ba;font-weight:400;font-size:10px}
+.pause-page .pause-lead{color:#aebdc0;font-size:12px;line-height:1.6;margin:0 0 12px}
+#graphics-options{display:block;margin-top:10px;padding:14px;background:#0d171c;border:1px solid #52636a}
 #graphics-options label{display:block;color:#c5d0d1;font-size:11px}
 #graphics-quality{width:100%;margin-top:8px;padding:11px;background:#17252b;border:1px solid #637177;color:#f0f3f2;font:12px Arial}
-
 #reset-confirm{display:none;margin-top:14px;padding:13px;background:#0b1419;border:1px solid #8e5148}
 #reset-confirm p{font-size:12px;line-height:1.5;color:#e4b7ae;margin:0 0 10px}
 #reset-confirm input{width:100%;box-sizing:border-box;padding:12px;background:#101a20;border:1px solid #8e5148;color:#fff;font-size:15px}
 #reset-confirm button{margin-top:8px}
+#sound-settings{display:none!important}
+#sound-panel{display:block!important;position:static!important;width:100%!important;margin:0!important;padding:14px!important;background:#0d171c!important;border:1px solid #52636a!important;box-shadow:none!important;font:12px Arial!important}
+#sound-panel.open{display:block!important}
+@media(max-width:520px){#pause-card{padding:18px}#pause-top h2{font-size:21px}.pause-grid{grid-template-columns:1fr}.pause-page{max-height:58vh}}
 `;
 document.head.append(pauseStyle);
 const pauseOverlay=document.createElement('div');pauseOverlay.id='pause-overlay';
-pauseOverlay.innerHTML='<section id="pause-card"><small class="pause-kicker">RESIN OPERATOR ACADEMY · ПАУЗА</small><h2>Игра приостановлена</h2><button id="pause-resume">ВЕРНУТЬСЯ В ИГРУ</button><div class="pause-section"><small class="pause-section-title">ГРАФИКА</small><button id="pause-graphics-toggle" class="secondary">НАСТРОИТЬ ГРАФИКУ ⚙</button><div id="graphics-options"><label for="graphics-quality">Качество изображения</label><select id="graphics-quality"><option value="low">Низкое — для слабых ПК</option><option value="medium">Среднее — баланс</option><option value="high">Высокое — лучшее качество</option></select></div></div><button id="pause-save" class="secondary">СОХРАНИТЬ ПРОГРЕСС</button><button id="pause-menu" class="secondary">ВЫЙТИ В ГЛАВНОЕ МЕНЮ</button><button id="pause-reset" class="secondary">ОБНУЛИТЬ ПРОГРЕСС</button><div id="pause-status" role="status" aria-live="polite"></div><div id="reset-confirm"><p>Все сохранённые результаты этого профиля будут удалены. Для подтверждения введи слово <b>УДАЛИТЬ</b>.</p><input id="reset-word" autocomplete="off" placeholder="Введи УДАЛИТЬ"><button id="reset-accept" disabled>ПОДТВЕРДИТЬ УДАЛЕНИЕ</button><button id="reset-cancel" class="secondary">ОТМЕНА</button></div></section>';
+pauseOverlay.innerHTML='<section id="pause-card"><small class="pause-kicker">RESIN OPERATOR ACADEMY · ПАУЗА</small><div id="pause-top"><h2 id="pause-heading">Игра приостановлена</h2><button id="pause-back" class="secondary" style="display:none">← НАЗАД</button></div><div id="pause-pages"><div class="pause-page active" data-pause-page="home"><button id="pause-resume">ПРОДОЛЖИТЬ ИГРУ</button><div class="pause-grid" style="margin-top:12px"><button class="pause-nav" data-open-page="graphics"><span><b>Графика</b><small>Качество и производительность</small></span><span>›</span></button><button class="pause-nav" data-open-page="sound"><span><b>Звук</b><small>Музыка, эффекты и голоса</small></span><span>›</span></button><button class="pause-nav" data-open-page="controls"><span><b>Управление</b><small>Клавиши и действия</small></span><span>›</span></button><button class="pause-nav" data-open-page="data"><span><b>Профиль и данные</b><small>Сохранение и сброс</small></span><span>›</span></button></div><button id="pause-save" class="secondary">СОХРАНИТЬ ПРОГРЕСС</button><button id="pause-menu" class="secondary">ВЫЙТИ В ГЛАВНОЕ МЕНЮ</button></div><div class="pause-page" data-pause-page="graphics"><p class="pause-lead">Выбери качество под свой компьютер. Изменения применяются сразу и сохраняются автоматически.</p><div id="graphics-options"><label for="graphics-quality">Качество изображения</label><select id="graphics-quality"><option value="low">Низкое — для слабых ПК</option><option value="medium">Среднее — баланс деталей и FPS</option><option value="high">Высокое — для мощных ПК</option></select></div></div><div class="pause-page" data-pause-page="sound"><p class="pause-lead">Настрой громкость отдельно. Изменения сохраняются автоматически.</p><div id="pause-sound-content"></div></div><div class="pause-page" data-pause-page="controls"><p class="pause-lead">Основные действия в цехе.</p><div class="pause-controls"><p><b>W A S D</b> — движение · <b>Shift</b> — бег</p><p><b>Мышь</b> — обзор · <b>Пробел</b> — прыжок</p><p><b>E</b> — взаимодействие / закрыть карточку</p><p><b>G</b> — поставить переносимую бочку</p><p><b>Esc</b> — пауза / закрыть окно</p><p><b>Клик по экрану</b> — вернуть управление мышью</p></div></div><div class="pause-page" data-pause-page="data"><p class="pause-lead">Сохранение прогресса хранится в твоём профиле.</p><button id="pause-save-data" class="secondary">СОХРАНИТЬ ПРОГРЕСС</button><button id="pause-reset" class="secondary">ОБНУЛИТЬ ПРОГРЕСС</button><div id="reset-confirm"><p>Все сохранённые результаты этого профиля будут удалены. Для подтверждения введи слово <b>УДАЛИТЬ</b>.</p><input id="reset-word" autocomplete="off" placeholder="Введи УДАЛИТЬ"><button id="reset-accept" disabled>ПОДТВЕРДИТЬ УДАЛЕНИЕ</button><button id="reset-cancel" class="secondary">ОТМЕНА</button></div></div></div><div id="pause-status" role="status" aria-live="polite"></div></section>';
 document.body.append(pauseOverlay);
-audio.moveControlsToPause?.();
+audio.moveControlsToPause?.(document.querySelector('#pause-sound-content'));
 const graphicsOptions=document.querySelector('#graphics-options');
-document.querySelector('#pause-graphics-toggle').addEventListener('click',()=>graphicsOptions.classList.toggle('open'));
 document.querySelector('#graphics-quality').addEventListener('change',e=>applyGraphicsQuality(e.target.value));
 const pauseStatus=document.querySelector('#pause-status'),resetConfirm=document.querySelector('#reset-confirm'),resetWord=document.querySelector('#reset-word'),resetAccept=document.querySelector('#reset-accept');
+const pausePageTitles={home:'Игра приостановлена',graphics:'Настройки графики',sound:'Настройки звука',controls:'Управление',data:'Профиль и данные'};
+function openPausePage(name){document.querySelectorAll('.pause-page').forEach(page=>page.classList.toggle('active',page.dataset.pausePage===name));document.querySelector('#pause-heading').textContent=pausePageTitles[name]||pausePageTitles.home;document.querySelector('#pause-back').style.display=name==='home'?'none':'block';}
+document.querySelectorAll('[data-open-page]').forEach(button=>button.addEventListener('click',()=>openPausePage(button.dataset.openPage)));
+document.querySelector('#pause-back').addEventListener('click',()=>openPausePage('home'));
+document.querySelector('#pause-save-data').addEventListener('click',async()=>{pauseStatus.textContent=await saveGameProgress()?'Прогресс сохранён в профиле.':'Не удалось сохранить. Проверь подключение.'});
+document.querySelector('#pause-save').addEventListener('click',async()=>{pauseStatus.textContent=await saveGameProgress()?'Прогресс сохранён в профиле.':'Не удалось сохранить. Проверь подключение.'});
 function pauseGame(){
  if(paused)return;
  paused=true;for(const k of Object.keys(keys))keys[k]=false;moveX=0;moveY=0;
  releasePointerLock();document.querySelector('#move-stick')?.style.setProperty('transform','translate(0,0)');
  pauseOverlay.style.display='grid';resetConfirm.style.display='none';resetWord.value='';resetAccept.disabled=true;pauseStatus.textContent='Нажми ESC или кнопку, чтобы продолжить.';
 }
-function resumeGame(){paused=false;pauseOverlay.style.display='none';resetConfirm.style.display='none';if(workshopActive&&!touchDevice&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block')renderer.domElement.requestPointerLock?.()}
+function resumeGame(){paused=false;pauseOverlay.style.display='none';resetConfirm.style.display='none';openPausePage('home');if(workshopActive&&!touchDevice&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block')renderer.domElement.requestPointerLock?.()}
 document.querySelector('#pause-resume').addEventListener('click',resumeGame);
 document.querySelector('#pause-save').addEventListener('click',async()=>{pauseStatus.textContent='Сохраняем на сервер…';pauseStatus.textContent=await saveGameProgress()?'Прогресс сохранён в профиле на сервере.':'Не удалось сохранить. Проверь подключение к интернету.'});
 document.querySelector('#pause-menu').addEventListener('click',()=>{paused=false;pauseOverlay.style.display='none';backMenu.click()});
@@ -457,7 +475,7 @@ resetAccept.addEventListener('click',async()=>{
 });
 
 document.querySelector('#enter').addEventListener('click',startWorkshop);
-document.querySelector('#close').addEventListener('click',()=>{panel.classList.add('hidden')});
+document.querySelector('#close').addEventListener('click',()=>closeInfo(true));
 let intentionalPointerUnlock=false;
 let ignoreEscapeUntilKeyup=false;
 function releasePointerLock(){if(document.pointerLockElement===renderer.domElement){intentionalPointerUnlock=true;document.exitPointerLock?.()}}
@@ -476,12 +494,16 @@ document.addEventListener('keydown',e=>{
  if(e.code==='Escape'){
   e.preventDefault();e.stopPropagation();
   if(ignoreEscapeUntilKeyup)return;
+  if(!panel.classList.contains('hidden')){closeInfo(false);return}
+  if(crewPanel.style.display==='block'){closeCrewPanel(false);return}
   if(paused){resumeGame();return}
   if(mainMenu.style.display!=='none'&&theoryScreen.style.display==='none'&&welcome.style.display==='none'&&!workshopActive)return;
   pauseGame();return;
  }
  if(paused)return;
- if(e.code==='Space'){e.preventDefault();if(workshopActive&&grounded&&!paused&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){jumpVelocity=6.4;grounded=false}}if(e.code==='KeyG'&&carriedItem){dropCarriedItem();return}keys[e.code]=true;if(e.code==='KeyE')interact();
+ if(e.code==='KeyE'&&!panel.classList.contains('hidden')){closeInfo(true);return}
+ if(e.code==='KeyE'&&crewPanel.style.display==='block'){closeCrewPanel(true);return}
+ if(e.code==='Space'){e.preventDefault();if(workshopActive&&grounded&&!paused&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){jumpVelocity=6.4;grounded=false}}if(e.code==='KeyG'&&carriedItem){dropCarriedItem();return}keys[e.code]=true;if(e.code==='KeyE')interact();
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Escape')ignoreEscapeUntilKeyup=false});
 renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
