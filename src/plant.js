@@ -198,6 +198,38 @@ export function createPlant(scene, THREE, M, helpers) {
   pipe(scene,[[-49,7,-44],[-37,7,-44],[-20,7,-44],[-5,7,-44],[12,7,-44],[27,7,-44],[45,7,-44],[59,7,-44]],.12,blue);
   pipe(scene,[[-49,6.55,-43.5],[-37,6.55,-43.5],[-20,6.55,-43.5],[-5,6.55,-43.5],[12,6.55,-43.5],[27,6.55,-43.5],[45,6.55,-43.5],[59,6.55,-43.5]],.095,orange);
 
+
+  // Finished resin dispatch warehouse and dedicated loading apron.
+  canopy(-68,25,22,18,8);
+  sign('СКЛАД ГОТОВОЙ ПРОДУКЦИИ',-68,16,6.8);
+  box(scene,'finished goods warehouse',[17,7.5,12],[-68,4.0,26],green);
+  box(scene,'finished goods warehouse roof',[18,.45,13],[-68,7.95,26],dark);
+  for(const x of [-74,-68,-62]){
+    box(scene,'finished goods loading shutter',[3.1,4.4,.16],[x,2.55,19.85],dark);
+    box(scene,'finished goods loading dock',[3.7,.6,2.0],[x,.42,18.9],steel);
+    box(scene,'dock safety bollard',[.18,1.1,.18],[x-2.0,.55,18.0],yellow);
+    box(scene,'dock safety bollard',[.18,1.1,.18],[x+2.0,.55,18.0],yellow);
+  }
+  // Fire-water reserve and fire-pump house, separated from process storage.
+  canopy(69,25,20,18,7.5);
+  sign('ПОЖАРНОЕ ХОЗЯЙСТВО',69,16,6.6);
+  tank(64,24,2.15,5.2,'FW-TK01',red);
+  tank(73,24,2.15,5.2,'FW-TK02',red);
+  box(scene,'fire pump house',[7,4.2,5],[69,2.25,32],red);
+  box(scene,'fire pump house roof',[7.4,.3,5.4],[69,4.55,32],dark);
+  pump(66,32,'FW-P01');
+  pump(73,32,'FW-P02');
+  pipe(scene,[[62,1.2,24],[58,1.2,24],[58,1.2,12],[50,1.2,12],[40,1.2,12]],.12,red);
+  // Marked vehicle circulation and a truck inspection / weighbridge lane.
+  box(scene,'truck weighbridge',[15,.18,4.2],[0,.16,56],dark);
+  box(scene,'weighbridge deck',[14.4,.12,3.5],[0,.31,56],steel);
+  for(const x of [-5.5,5.5]){
+    box(scene,'weighbridge sensor housing',[.45,.38,.55],[x,.5,56],yellow);
+  }
+  sign('КОНТРОЛЬ ВЪЕЗДА И ВЕСОВАЯ',0,53,3.6);
+  // Clearly marked pedestrian crossing between the southern service areas.
+  for(let x=-8;x<=8;x+=2)box(scene,'pedestrian crossing stripe',[.9,.025,3.2],[x,.105,12],pale,false);
+
   // Perimeter fence and gates around the training campus.
   for(let x=-82;x<=82;x+=4){
     for(const z of [-64,64]){
