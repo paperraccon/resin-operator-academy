@@ -16,12 +16,15 @@
     </header>
     <button id="back-menu" type="button" aria-hidden="true" tabindex="-1">← МЕНЮ</button>
     <div id="crosshair"><i></i><b></b></div>
-    <div id="hint">WASD — движение <span>•</span> мышь — обзор <span>•</span> M — телепорты <span>•</span> F — полёт <span>•</span> Space / Ctrl — вверх / вниз <span>•</span> E — действие</div>
+    <div id="hint">WASD — движение <span>•</span> B — автомобиль <span>•</span> C — камера <span>•</span> мышь — обзор <span>•</span> M — телепорты <span>•</span> F — полёт <span>•</span> Space / Ctrl — вверх / вниз <span>•</span> E — действие</div>
     <div id="target"></div>
+    <div id="vehicle-hud" class="vehicle-hud hidden" aria-live="polite"></div>
     <div id="touch-controls" aria-label="Сенсорное управление">
       <div id="look-zone" aria-label="Проведите пальцем, чтобы повернуть камеру"><span>ОБЗОР</span></div>
       <button id="touch-flight" type="button">РЕЖИМ ПОЛЁТА: ВЫКЛ</button>
       <button id="touch-teleport" type="button">ТОЧКИ · M</button>
+      <button id="touch-drive" type="button" disabled>СЕСТЬ В АВТО</button>
+      <button id="touch-camera" type="button" disabled>КАМЕРА · 3-Е ЛИЦО</button>
       <button id="touch-descend" type="button" style="display:none">ВНИЗ</button>
       <div id="move-pad" aria-label="Джойстик движения"><div id="move-stick"></div><small>ДВИЖЕНИЕ</small></div>
       <button id="touch-interact" type="button">ОСМОТРЕТЬ</button>
