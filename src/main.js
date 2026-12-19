@@ -61,7 +61,8 @@ for(let i=0;i<concretePixels.data.length;i+=4){const n=92+Math.random()*38;concr
 concreteCtx.putImageData(concretePixels,0,0);
 for(let i=0;i<85;i++){concreteCtx.strokeStyle='rgba(24,32,34,'+(Math.random()*.16)+')';concreteCtx.lineWidth=.5+Math.random()*1.5;concreteCtx.beginPath();const x=Math.random()*512,y=Math.random()*512;concreteCtx.moveTo(x,y);concreteCtx.lineTo(x+(Math.random()-.5)*38,y+(Math.random()-.5)*20);concreteCtx.stroke();}
 const concreteTexture=new THREE.CanvasTexture(concreteCanvas);concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;concreteTexture.repeat.set(32,25);concreteTexture.colorSpace=THREE.SRGBColorSpace;concreteTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
-const floorMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:concreteTexture,bumpMap:concreteTexture,bumpScale:.035,roughness:.96});
+const concreteBump=concreteTexture.clone();concreteBump.colorSpace=THREE.NoColorSpace;concreteBump.needsUpdate=true;
+const floorMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:concreteTexture,bumpMap:concreteBump,bumpScale:.035,roughness:.96});
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(180,140),floorMaterial);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 const grid=new THREE.GridHelper(180,90,0x899496,0x707b7d);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.16;scene.add(grid);
 
