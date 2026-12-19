@@ -73,6 +73,8 @@ export function createVehicle(THREE, scene) {
 
   let speed = 0;
   let steeringValue = 0;
+  const buildingMeshes = scene.children.filter(object => object.name === 'Oktyabrsky district buildings');
+  const collisionRay = new THREE.Raycaster();
   const up = new THREE.Vector3(0, 1, 0);
   return {
     group,
@@ -87,12 +89,20 @@ export function createVehicle(THREE, scene) {
       if (Math.abs(gas) < 0.01) speed *= Math.exp(-1.25 * dt);
       speed = THREE.MathUtils.clamp(speed, -8, 28);
       const turnFactor = Math.max(0.12, Math.min(1, Math.abs(speed) / 5));
-      group.rotation.y += steeringValue * 1.18 * turnFactor * (speed < -0.2 ? -1 : 1) * dt;
+      group.rotation.y -= steeringValue * 1.18 * turnFactor * (speed < -0.2 ? -1 : 1) * dt;
       const forward = new THREE.Vector3(-Math.sin(group.rotation.y), 0, -Math.cos(group.rotation.y));
-      group.position.addScaledVector(forward, speed * dt);
+      const travelDirection = forward.clone().multiplyScalar(speed < 0 ? -1 : 1);
+      const travelDistance = Math.abs(speed * dt);
+      if (travelDistance > 0.001 && buildingMeshes.length) {
+        collisionRay.set(group.position.clone().add(new THREE.Vector3(0, 1.05, 0)).addScaledVector(travelDirection, 1.35), travelDirection);
+        collisionRay.far = 1.35 + travelDistance + 0.9;
+        const hit = collisionRay.intersectObjects(buildingMeshes, false)[0];
+        if (hit) speed = 0;
+      }
+      if (Math.abs(speed) > 0.001) group.position.addScaledVector(forward, speed * dt);
       group.position.x = THREE.MathUtils.clamp(group.position.x, -14000, 24500);
       group.position.z = THREE.MathUtils.clamp(group.position.z, -14500, 25000);
-      for (const pivot of frontPivots) pivot.rotation.y = -steeringValue * 0.38;
+      for (const pivot of frontPivots) pivot.rotation.y = steeringValue * 0.38;
       for (const wheel of wheels) wheel.rotation.x += speed * dt / 0.39;
       steering.rotation.z = -steeringValue * 0.55;
       return { speed, speedKmh: Math.round(Math.abs(speed) * 3.6), steering: steeringValue };
