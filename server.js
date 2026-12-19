@@ -77,6 +77,13 @@ async function ensureDistrictCityMap() {
   if (!geometry || !['Polygon', 'MultiPolygon'].includes(geometry.type)) throw new Error('Некорректная геометрия границы района.');
   const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
   const rings = polygons.flatMap(polygon => polygon);
+  const allBoundaryPoints = rings.flat();
+  const districtBounds = {
+    minLon: Math.min(...allBoundaryPoints.map(point => point[0])),
+    maxLon: Math.max(...allBoundaryPoints.map(point => point[0])),
+    minLat: Math.min(...allBoundaryPoints.map(point => point[1])),
+    maxLat: Math.max(...allBoundaryPoints.map(point => point[1]))
+  };
   const pointInRing = (point, ring) => {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -88,29 +95,32 @@ async function ensureDistrictCityMap() {
   };
   const inside = point => polygons.some(polygon => polygon.length && pointInRing(point, polygon[0]) &&
     !polygon.slice(1).some(hole => pointInRing(point, hole)));
-  const intersects = (a, b, c, d) => {
-    const rx=b[0]-a[0], ry=b[1]-a[1], sx=d[0]-c[0], sy=d[1]-c[1];
-    const denom=rx*sy-ry*sx;
-    if (Math.abs(denom)<1e-14) return false;
-    const qx=c[0]-a[0], qy=c[1]-a[1];
-    const t=(qx*sy-qy*sx)/denom, u=(qx*ry-qy*rx)/denom;
-    return t>=0 && t<=1 && u>=0 && u<=1;
+  const boundsOf = coordinates => {
+    let minLon=Infinity,maxLon=-Infinity,minLat=Infinity,maxLat=-Infinity;
+    const visit = value => {
+      if (!Array.isArray(value)) return;
+      if (typeof value[0] === 'number' && typeof value[1] === 'number') {
+        minLon=Math.min(minLon,value[0]); maxLon=Math.max(maxLon,value[0]);
+        minLat=Math.min(minLat,value[1]); maxLat=Math.max(maxLat,value[1]);
+      } else value.forEach(visit);
+    };
+    visit(coordinates);
+    return {minLon,maxLon,minLat,maxLat};
   };
+  const boundsTouchDistrict = bounds =>
+    bounds.maxLon >= districtBounds.minLon && bounds.minLon <= districtBounds.maxLon &&
+    bounds.maxLat >= districtBounds.minLat && bounds.minLat <= districtBounds.maxLat;
   const lineTouches = line => {
     if (!Array.isArray(line) || line.length < 2) return false;
-    for (let i=1;i<line.length;i++) {
-      const a=line[i-1], b=line[i];
-      if (inside(a) || inside(b)) return true;
-      for (const ring of rings) for (let j=1;j<ring.length;j++) if (intersects(a,b,ring[j-1],ring[j])) return true;
-    }
-    return false;
+    if (line.some(inside)) return true;
+    return boundsTouchDistrict(boundsOf(line));
   };
   const polygonTouches = polygon => {
     const outer=polygon?.[0];
     if (!Array.isArray(outer) || outer.length<4) return false;
     const centroid=outer.reduce((sum,p)=>[sum[0]+p[0],sum[1]+p[1]],[0,0]).map(v=>v/outer.length);
     if (inside(centroid) || outer.some(inside)) return true;
-    return outer.some((point,i)=>lineTouches([point,outer[(i+1)%outer.length]]));
+    return boundsTouchDistrict(boundsOf(outer));
   };
   const kept = source.features.filter(feature => {
     const tags=feature?.properties||{}, g=feature?.geometry;
