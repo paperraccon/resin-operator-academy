@@ -97,15 +97,17 @@ export function createAudioSystem(){
  function mountControls(){
   if(document.querySelector('#sound-settings'))return;
   const btn=document.createElement('button');btn.id='sound-settings';btn.className='quality';btn.type='button';btn.textContent='ЗВУК ⚙';btn.setAttribute('aria-label','Настройки звука');
-  document.querySelector('.top-actions')?.append(btn);
   const panel=document.createElement('section');panel.id='sound-panel';panel.innerHTML='<b>НАСТРОЙКИ ЗВУКА</b><label>Общая громкость <input data-audio="master" type="range" min="0" max="1" step="0.01"></label><label>Фон цеха и меню <input data-audio="music" type="range" min="0" max="1" step="0.01"></label><label>Шаги и эффекты <input data-audio="effects" type="range" min="0" max="1" step="0.01"></label><label>Голоса сотрудников <input data-audio="voices" type="range" min="0" max="1" step="0.01"></label><button id="audio-mute" type="button">ОТКЛЮЧИТЬ ЗВУК</button><small id="audio-note">Звук включится после первого нажатия в игре.</small>';
-  document.body.append(panel);const style=document.createElement('style');style.textContent='#sound-settings{margin-left:7px}#sound-panel{display:none;position:fixed;z-index:12000;right:18px;top:76px;width:min(300px,calc(100vw - 36px));padding:17px;background:#15232a;border:1px solid #bd9054;color:#edf2f2;box-shadow:0 12px 40px #000b;font:12px Arial}#sound-panel.open{display:block}#sound-panel>b{display:block;color:#e0b875;letter-spacing:1.5px;margin-bottom:14px}#sound-panel label{display:block;margin:12px 0;color:#d9e0df}#sound-panel input{display:block;width:100%;margin-top:7px;accent-color:#d5a35e}#sound-panel button{width:100%;padding:10px;margin-top:8px;background:#293b43;border:1px solid #bd9054;color:#fff;cursor:pointer}#sound-panel small{display:block;color:#9eafb1;line-height:1.4;margin-top:10px}';document.head.append(style);
+  document.body.append(panel);const style=document.createElement('style');style.textContent='#sound-settings{width:100%;margin-top:9px;padding:12px;border:1px solid #637177;background:#1b2b32;color:#e8c28c;font-weight:700;cursor:pointer}#sound-panel{display:none;position:static;width:100%;margin-top:10px;padding:15px;background:#0d171c;border:1px solid #52636a;color:#edf2f2;box-shadow:none;font:12px Arial}#sound-panel.open{display:block}#sound-panel>b{display:block;color:#e0b875;letter-spacing:1.5px;margin-bottom:14px}#sound-panel label{display:block;margin:12px 0;color:#d9e0df}#sound-panel input{display:block;width:100%;margin-top:7px;accent-color:#d5a35e}#sound-panel button{width:100%;padding:10px;margin-top:8px;background:#293b43;border:1px solid #bd9054;color:#fff;cursor:pointer}#sound-panel small{display:block;color:#9eafb1;line-height:1.4;margin-top:10px}';document.head.append(style);
   for(const input of panel.querySelectorAll('input[data-audio]')){const key=input.dataset.audio;input.value=settings[key];input.addEventListener('input',()=>{settings[key]=clamp(input.value);save()})}
   panel.querySelector('#audio-mute').addEventListener('click',()=>{settings.muted=!settings.muted;panel.querySelector('#audio-mute').textContent=settings.muted?'ВКЛЮЧИТЬ ЗВУК':'ОТКЛЮЧИТЬ ЗВУК';save()});
+  btn.textContent='НАСТРОЙКИ ЗВУКА ⚙';
   btn.addEventListener('click',()=>{panel.classList.toggle('open');unlock()});document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target)&&e.target!==btn)panel.classList.remove('open')});
+  return {button:btn,panel};
  }
  document.addEventListener('pointerdown',()=>{unlock().then(()=>ui())},{capture:true});
  document.addEventListener('keydown',()=>{unlock()},{once:true});
- mountControls();
- return {unlock,ui,footstep,startHum,stopHum,speak,stopSpeech};
+ const controls=mountControls();
+ function moveControlsToPause(){const card=document.querySelector('#pause-card');if(!card||!controls)return;card.append(controls.button,controls.panel)}
+ return {unlock,ui,footstep,startHum,stopHum,speak,stopSpeech,moveControlsToPause};
 }
