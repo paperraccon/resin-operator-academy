@@ -52,7 +52,9 @@ export function initAuthGate({ onAuthenticated = () => {}, onBeforeLogout = () =
     message('');
   }
   async function authenticated(data) {
-    profile = data; await onAuthenticated(profile);
+    try { await onAuthenticated(data); }
+    catch (error) { profile = null; throw new Error('Профиль найден, но не удалось восстановить сохранение. ' + (error?.message || 'Повтори вход.')); }
+    profile = data;
     $('profile-full-name').textContent = data.fullName;
     chip.style.display = 'flex'; gate.style.display = 'none';
     document.querySelector('#app').style.visibility = 'visible';
@@ -95,9 +97,9 @@ export function initAuthGate({ onAuthenticated = () => {}, onBeforeLogout = () =
   request('/me').then(async data => {
     if (data.profile) await authenticated(data.profile);
     else { document.querySelector('#app').style.visibility = 'hidden'; gate.style.display = 'grid'; }
-  }).catch(() => {
+  }).catch(error => {
     document.querySelector('#app').style.visibility = 'hidden'; gate.style.display = 'grid';
-    message('Нет связи с сервером профилей. Проверь интернет и обнови страницу.');
+    message(error?.message || 'Нет связи с сервером профилей. Проверь интернет и обнови страницу.');
   });
   return { getProfile: () => profile };
 }
