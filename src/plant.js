@@ -19,12 +19,14 @@ export function createPlant(scene, THREE, M, helpers) {
     ctx.fillStyle='#f0eee7'; ctx.font='bold 43px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText(text,384,73,720);
     const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace;
-    // Two correctly oriented faces prevent text from appearing mirrored when approached from behind.
-    const material=new THREE.MeshBasicMaterial({map:texture});
+    // The rear face needs a horizontally mirrored texture because the panel is viewed from the opposite direction.
+    const backCanvas=document.createElement('canvas'); backCanvas.width=canvas.width; backCanvas.height=canvas.height;
+    const backCtx=backCanvas.getContext('2d'); backCtx.translate(backCanvas.width,0); backCtx.scale(-1,1); backCtx.drawImage(canvas,0,0);
+    const backTexture=new THREE.CanvasTexture(backCanvas); backTexture.colorSpace=THREE.SRGBColorSpace;
     const group=new THREE.Group(); group.position.set(x,y,z); scene.add(group);
-    const front=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.05),material);
+    const front=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.05),new THREE.MeshBasicMaterial({map:texture}));
     front.position.z=.012; group.add(front);
-    const back=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.05),material);
+    const back=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.05),new THREE.MeshBasicMaterial({map:backTexture}));
     back.position.z=-.012; back.rotation.y=Math.PI; group.add(back);
     return group;
   };
