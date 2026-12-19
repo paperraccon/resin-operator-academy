@@ -53,3 +53,14 @@ button.menu-card{cursor:pointer}.menu-card.active{border-color:#d5a45e;backgroun
 #touch-jump:active{background:#d6a35f;color:#172128}
 @media(min-width:701px){#touch-jump{display:none}}
 @media(max-width:700px){#menu-profile #profile-chip{font-size:10px;flex-wrap:wrap;padding:8px 10px}#menu-profile #profile-chip button{font-size:8px}}
+
+/* Non-modal quick inspection: the operator keeps control of the workshop. */
+#panel.quick-info{width:min(320px,calc(100vw - 32px));right:22px;max-height:70vh;overflow:auto;padding:20px 20px 16px;pointer-events:auto}
+#panel.quick-info #close{font-size:21px;right:10px;top:7px}
+#panel.quick-info h2{font-size:20px;padding-right:20px}
+#panel.quick-info #item-description{font-size:11px;line-height:1.65;margin:12px 0}
+#panel.quick-info .notice{font-size:8px;margin-top:10px}
+.panel-controls{display:block;margin-top:12px;color:#d9ae70;font:9px/1.5 'IBM Plex Mono';letter-spacing:.2px}
+.pause-controls{padding:12px 14px;background:#0d171c;border:1px solid #52636a;color:#c5d0d1;font:11px/1.65 'IBM Plex Mono'}
+.pause-controls p{margin:8px 0}
+.pause-controls b{color:#e4bb7d}
