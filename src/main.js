@@ -390,7 +390,7 @@ let saveChain=Promise.resolve();
 function saveGameProgress(){
  if(!currentProfile)return Promise.resolve(false);
  const onlineSession=multiplayer?.isOnlineMode();const savedPlayer=onlineSession?(savedWorld?.player||{x:0,y:0,z:13,rotation:0}):{x:player.position.x,y:player.position.y,z:player.position.z,rotation:player.rotation.y};const savedCamera=onlineSession?(savedWorld?.camera||{yaw:0,pitch:0}):{yaw,pitch};const data={version:1,savedAt:new Date().toISOString(),player:savedPlayer,camera:savedCamera,theoryCompleted:getCompletedLessons(),ibcBest:ibcConsole.getBestScore()};
- const task=saveChain.then(async()=>{const response=await fetch('/api/progress',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({progress:data})});if(!response.ok)throw new Error('Сервер не принял сохранение.');savedWorld=data;return true});
+ const task=saveChain.then(async()=>{const response=await fetch('/api/progress',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({progress:data})});if(!response.ok)throw new Error('Сервер не принял сохранение.');savedWorld=data;return true});
  saveChain=task.catch(()=>{});return task.catch(error=>{console.error('Ошибка сохранения прогресса:',error);return false});
 }
 let progressSaveTimer=null;
