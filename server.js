@@ -150,7 +150,7 @@ function handleMessage(client,raw){
     if(client.room)return;
     if([...friendRooms.values()].some(room=>room.hostId===client.profile.id)){send(client,{type:'error',message:'У тебя уже открыта сессия приглашений.'});return}
     const code=randomUUID(),room={players:new Map(),persistent:false,hostId:client.profile.id};rooms.set(code,room);friendRooms.set(code,room);
-    client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;room.players.set(client.id,client);
+    client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;const px=Number(data.position?.x),pz=Number(data.position?.z);client.position={x:Number.isFinite(px)?Math.max(-24,Math.min(24,px)):0,z:Number.isFinite(pz)?Math.max(-16,Math.min(16,pz)):13};room.players.set(client.id,client);
     send(client,{type:'room-created',id:client.id,room:code,peers:[],count:1,capacity:6});broadcastRoomCount(room);return;
   }
   if(data.type==='join-friend-room'){
@@ -159,9 +159,10 @@ function handleMessage(client,raw){
     if(!invite||invite.guest_id!==client.profile.id||invite.status!=='accepted'||invite.expires_at<=Date.now()){send(client,{type:'error',message:'Приглашение недействительно или уже использовано.'});return}
     const room=friendRooms.get(invite.room_id);
     if(!room||room.players.size>=6){send(client,{type:'error',message:'Хозяин вышел из цеха или в нём нет свободных мест.'});return}
-    const code=invite.room_id;client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;
-    const peers=[...room.players.values()].map(peer=>({id:peer.id,name:peer.name}));room.players.set(client.id,client);
-    send(client,{type:'room-joined',id:client.id,room:code,peers,count:room.players.size,capacity:6});
+    const code=invite.room_id;client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;client.position={x:0,z:13};db.prepare("UPDATE friend_invites SET status='joined' WHERE id=? AND status='accepted'").run(invitationId);
+    const peers=[...room.players.values()].map(peer=>({id:peer.id,name:peer.name,position:peer.position||{x:0,z:13},rotation:peer.rotation||0}));room.players.set(client.id,client);
+    const host=[...room.players.values()].find(peer=>peer.profile.id===room.hostId);const base=host?.position||{x:0,z:13};
+    send(client,{type:'room-joined',id:client.id,room:code,peers,count:room.players.size,capacity:6,spawnPosition:{x:Math.max(-22,Math.min(22,base.x+1.4)),z:Math.max(-14,Math.min(14,base.z+1.4))}});
     for(const peer of room.players.values())if(peer.id!==client.id)send(peer,{type:'peer-joined',id:client.id,name:client.name});broadcastRoomCount(room);return;
   }
   if(data.type==='create'||data.type==='join'||data.type==='join-global'){
@@ -172,12 +173,12 @@ function handleMessage(client,raw){
     const code=PRIVATE_ROOM_CODE,room=rooms.get(code);
     if(room.players.size>=6){send(client,{type:'error',message:'В онлайн-цехе уже 6 участников. Попробуй позже.'});return}
     client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;
-    const peers=[...room.players.values()].map(peer=>({id:peer.id,name:peer.name}));room.players.set(client.id,client);
+    const peers=[...room.players.values()].map(peer=>({id:peer.id,name:peer.name,position:peer.position||{x:0,z:13},rotation:peer.rotation||0}));room.players.set(client.id,client);
     send(client,{type:'room-joined',id:client.id,room:code,peers,count:room.players.size,capacity:6});
     for(const peer of room.players.values())if(peer.id!==client.id)send(peer,{type:'peer-joined',id:client.id,name:client.name});broadcastRoomCount(room);return;
   }
   if(!client.room)return;const room=rooms.get(client.room);if(!room)return;
-  if(data.type==='state'){const now=Date.now();if(now-client.lastStateAt<65)return;client.lastStateAt=now;const x=Number(data.position&&data.position.x),z=Number(data.position&&data.position.z),rotation=Number(data.rotation);if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(rotation))return;const packet={type:'state',id:client.id,position:{x:Math.max(-24,Math.min(24,x)),z:Math.max(-16,Math.min(16,z))},rotation};for(const peer of room.players.values())if(peer.id!==client.id)send(peer,packet);return}
+  if(data.type==='state'){const now=Date.now();if(now-client.lastStateAt<65)return;client.lastStateAt=now;const x=Number(data.position&&data.position.x),z=Number(data.position&&data.position.z),rotation=Number(data.rotation);if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(rotation))return;client.position={x:Math.max(-24,Math.min(24,x)),z:Math.max(-16,Math.min(16,z))};client.rotation=rotation;const packet={type:'state',id:client.id,position:client.position,rotation};for(const peer of room.players.values())if(peer.id!==client.id)send(peer,packet);return}
   if(data.type==='signal'){const target=room.players.get(String(data.to||''));if(target&&data.signal&&typeof data.signal==='object')send(target,{type:'signal',from:client.id,signal:data.signal});return}
   if(data.type==='leave'){detach(client);send(client,{type:'left'})}
 }
