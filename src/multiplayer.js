@@ -1,7 +1,7 @@
 export function createMultiplayer({ scene, THREE, player, isActive, getProfile }) {
   const peers = new Map();
   let socket = null, selfId = null, roomCode = null, localStream = null;
-  let micEnabled = false, lastStateAt = 0, connected = false;
+  let micEnabled = false, lastStateAt = 0, connected = false, onlineMode = false, roomCount = 0;
   const css = [
     '#online-card{cursor:pointer}',
     '#online-overlay{position:fixed;z-index:60;inset:0;display:none;place-items:center;background:#050b10b8;padding:18px}',
@@ -18,7 +18,7 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
   ].join('');
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   const overlay = document.createElement('div'); overlay.id = 'online-overlay';
-  overlay.innerHTML = '<section id="online-box"><button id="online-close" class="secondary" type="button">ЗАКРЫТЬ</button><small style="color:#d9ae70;letter-spacing:2px">RESIN OPERATOR ACADEMY · ONLINE</small><h2>Совместная смена</h2><p>Создай закрытую комнату и отправь код друзьям. До 6 операторов. Для входа нужен личный профиль.</p><p>В комнате будет отображаться имя из твоего профиля.</p><div id="online-actions"><button id="online-create" type="button">СОЗДАТЬ КОМНАТУ</button><button id="online-join" class="secondary" type="button">ВОЙТИ ПО КОДУ</button></div><input id="online-code" maxlength="8" placeholder="КОД КОМНАТЫ" autocomplete="off" style="text-transform:uppercase;letter-spacing:3px"><div id="online-status">Не подключено. Создай комнату или введи код приглашения.</div><div id="online-room" style="display:none"><div style="font-size:10px;color:#93a3a5;letter-spacing:1px">КОД ДЛЯ ДРУЗЕЙ</div><div id="online-room-code"></div><button id="online-copy" class="secondary" type="button" style="margin-top:8px">СКОПИРОВАТЬ ССЫЛКУ</button><div id="online-roster"></div><div id="online-actions"><button id="online-voice" type="button">ВКЛЮЧИТЬ МИКРОФОН</button><button id="online-leave" class="secondary" type="button">ПОКИНУТЬ КОМНАТУ</button></div><button id="online-enter" type="button" style="width:100%;margin-top:10px">ПЕРЕЙТИ В ЦЕХ</button></div><p style="font-size:10px;color:#84969b;margin-bottom:0">Голос работает через разрешение браузера на микрофон. Используй его только если доверяешь участникам комнаты.</p></section>';
+  overlay.innerHTML = '<section id="online-box"><button id="online-close" class="secondary" type="button">ЗАКРЫТЬ</button><small style="color:#d9ae70;letter-spacing:2px">RESIN OPERATOR ACADEMY · ONLINE</small><h2>Общий онлайн</h2><p>Одна постоянная общая комната. Вход доступен всем пользователям с профилем. Комната остаётся доступной, даже когда в ней никого нет.</p><p>Вместимость — до 6 игроков. NPC и разговоры ботов в общем онлайне отключены.</p><div id="online-status">Не подключено. Нажми кнопку, чтобы войти в общий цех.</div><button id="online-join-global" type="button" style="width:100%">ВОЙТИ В ОБЩИЙ ОНЛАЙН</button><div id="online-room" style="display:none"><div id="online-roster"></div><div id="online-actions"><button id="online-voice" type="button">ВКЛЮЧИТЬ МИКРОФОН</button><button id="online-leave" class="secondary" type="button">ПОКИНУТЬ КОМНАТУ</button></div><button id="online-enter" type="button" style="width:100%;margin-top:10px">ПЕРЕЙТИ В ЦЕХ</button></div><p style="font-size:10px;color:#84969b;margin-bottom:0">Голосовой чат работает через разрешение браузера на микрофон.</p></section>';
   document.body.appendChild(overlay);
   const $ = id => document.getElementById(id);
   const status = value => { $('online-status').textContent = value; };
@@ -47,7 +47,7 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
   function rosterText() {
     const lines=[]; if(selfId) lines.push('• Вы — '+cleanName());
     for(const p of peers.values()) lines.push('• '+p.name);
-    $('online-roster').textContent=lines.join('\n')+'\n'+(peers.size+1)+' / 6 участников';
+    $('online-roster').textContent='Онлайн сейчас: '+(roomCount||peers.size+1)+' / 6\n'+lines.join('\n');
   }
   function removePeer(id) {
     const p=peers.get(id);if(!p)return;if(p.pc)p.pc.close();
@@ -100,16 +100,13 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
     localStream.getAudioTracks().forEach(t=>{t.enabled=micEnabled});$('online-voice').textContent=micEnabled?'ВЫКЛЮЧИТЬ МИКРОФОН':'ВКЛЮЧИТЬ МИКРОФОН';
   }
   function open(){overlay.style.display='grid';const code=new URLSearchParams(location.search).get('room');if(code&&!$('online-code').value)$('online-code').value=code.toUpperCase()}
-  $('online-create').addEventListener('click',()=>connect('create'));
-  $('online-join').addEventListener('click',()=>{const code=$('online-code').value.trim().toUpperCase();if(!/^[A-F0-9]{8}$/.test(code)){status('Код должен состоять из 8 символов.');return}connect('join',code)});
+  $('online-join-global').addEventListener('click',()=>{onlineMode=true;connect('join-global')});
   $('online-close').addEventListener('click',()=>{overlay.style.display='none'});
   $('online-voice').addEventListener('click',toggleMic);
-  $('online-leave').addEventListener('click',()=>{send({type:'leave'});closeSocket();status('Ты покинул комнату.')});
-  $('online-copy').addEventListener('click',async()=>{const base=location.protocol==='file:'||['localhost','127.0.0.1'].includes(location.hostname)?'https://resin-operator-academy-web-production.up.railway.app/':location.origin+location.pathname;const link=base+'?room='+roomCode;try{await navigator.clipboard.writeText(link);status('Ссылка-приглашение скопирована. Отправь её друзьям.')}catch{$('online-code').value=link;$('online-code').select();status('Скопируй выделенную ссылку вручную.')}});
+  $('online-leave').addEventListener('click',()=>{onlineMode=false;send({type:'leave'});closeSocket();status('Ты покинул общий онлайн.')});
   $('online-enter').addEventListener('click',()=>{overlay.style.display='none';const a=document.querySelector('#open-workshop'),b=document.querySelector('#enter');if(a&&a.offsetParent)a.click();if(b&&b.offsetParent)b.click()});
   const card=document.createElement('button');card.className='menu-card active';card.id='online-card';card.innerHTML='<span class="card-number">06 / СОВМЕСТНО</span><b>Онлайн-режим</b><small>Закрытые комнаты, до 6 игроков и голосовая связь</small><span class="card-action">СОЗДАТЬ КОМНАТУ ↗</span>';card.addEventListener('click',open);
   const grid=document.querySelector('.menu-grid');if(grid)grid.appendChild(card);
-  const initialRoom=new URLSearchParams(location.search).get('room');if(initialRoom){$('online-code').value=initialRoom.toUpperCase();status('Открыта ссылка-приглашение. Войди в профиль и нажми «Войти по коду».')}
   function update(){for(const p of peers.values())p.avatar.visible=!!isActive();if(!connected||!isActive())return;const now=performance.now();if(now-lastStateAt<100)return;lastStateAt=now;send({type:'state',position:{x:Number(player.position.x.toFixed(2)),z:Number(player.position.z.toFixed(2))},rotation:Number(player.rotation.y.toFixed(3))})}
-  return {open,update,leave(){if(connected)send({type:'leave'});closeSocket()},isConnected:()=>connected};
+  return {open,update,leave(){onlineMode=false;if(connected)send({type:'leave'});closeSocket()},isConnected:()=>connected,isOnlineMode:()=>onlineMode};
 }
