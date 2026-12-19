@@ -30,6 +30,8 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile, 
   const status = value => { const node=$('online-status');if(node)node.textContent=value; };
   const cleanName = () => getProfile()?.fullName || 'Оператор';
   const wsUrl = () => {
+    const desktop = new URLSearchParams(location.search).get('desktop') === '1';
+    if (desktop && location.protocol === 'http:') return 'ws://' + location.host + '/multiplayer';
     if (location.protocol === 'https:') return 'wss://' + location.host + '/multiplayer';
     if (location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname)) return 'ws://' + location.host + '/multiplayer';
     return 'wss://resin-operator-academy-web-production.up.railway.app/multiplayer';
