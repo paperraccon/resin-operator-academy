@@ -100,14 +100,15 @@ function detach(client){if(!client.room)return;const room=rooms.get(client.room)
 function handleMessage(client,raw){
   let data;try{data=JSON.parse(raw.toString())}catch{return}if(!data||typeof data.type!=='string')return;
   if(data.type==='create'||data.type==='join'||data.type==='join-global'){
-    if(client.room)return;let code='';
-    if(data.type==='join-global'){const supplied=Buffer.from(String(data.password||''),'utf8');if(supplied.length!==PRIVATE_ROOM_PASSWORD.length||!timingSafeEqual(supplied,PRIVATE_ROOM_PASSWORD)){send(client,{type:'error',message:'Неверный пароль онлайн-комнаты.'});return}code=PRIVATE_ROOM_CODE}
-    else if(data.type==='create'){do{code=randomBytes(4).toString('hex').toUpperCase()}while(rooms.has(code));rooms.set(code,{players:new Map()})}
-    else{code=String(data.room||'').toUpperCase();if(!/^[A-F0-9]{8}$/.test(code)||!rooms.has(code)){send(client,{type:'error',message:'Комната не найдена. Проверь код приглашения.'});return}}
-    const room=rooms.get(code);if(room.players.size>=6){send(client,{type:'error',message:'В общей комнате уже 6 участников. Попробуй позже.'});return}
+    if(client.room)return;
+    if(data.type!=='join-global'){send(client,{type:'error',message:'Доступна только приватная онлайн-комната.'});return}
+    const supplied=Buffer.from(String(data.password||''),'utf8');
+    if(supplied.length!==PRIVATE_ROOM_PASSWORD.length||!timingSafeEqual(supplied,PRIVATE_ROOM_PASSWORD)){send(client,{type:'error',message:'Неверный пароль онлайн-комнаты.'});return}
+    const code=PRIVATE_ROOM_CODE,room=rooms.get(code);
+    if(room.players.size>=6){send(client,{type:'error',message:'В онлайн-цехе уже 6 участников. Попробуй позже.'});return}
     client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;
     const peers=[...room.players.values()].map(peer=>({id:peer.id,name:peer.name}));room.players.set(client.id,client);
-    send(client,{type:data.type==='create'?'room-created':'room-joined',id:client.id,room:code,peers,count:room.players.size,capacity:6});
+    send(client,{type:'room-joined',id:client.id,room:code,peers,count:room.players.size,capacity:6});
     for(const peer of room.players.values())if(peer.id!==client.id)send(peer,{type:'peer-joined',id:client.id,name:client.name});broadcastRoomCount(room);return;
   }
   if(!client.room)return;const room=rooms.get(client.room);if(!room)return;
