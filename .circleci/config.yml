@@ -1,0 +1,39 @@
+version: 2.1
+
+jobs:
+  build-windows-release:
+    machine:
+      image: windows-server-2022-gui:current
+      shell: powershell.exe -ExecutionPolicy Bypass
+    resource_class: windows.medium
+    steps:
+      - checkout
+      - run:
+          name: Install Node.js 22
+          command: |
+            choco install nodejs --version=22.16.0 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Node.js installation failed." }
+            $env:Path = "C:\Program Files\nodejs;$env:Path"
+            node --version
+            npm --version
+      - run:
+          name: Build Windows installer and publish GitHub Release
+          command: |
+            $env:Path = "C:\Program Files\nodejs;$env:Path"
+            if (-not $env:GH_TOKEN) {
+              throw "GH_TOKEN is missing. Add it as a secret project environment variable in CircleCI."
+            }
+            npm install
+            if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
+            npm run build:win -- --publish always
+            if ($LASTEXITCODE -ne 0) { throw "Windows build or GitHub release publishing failed." }
+
+workflows:
+  windows-release:
+    jobs:
+      - build-windows-release:
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^v.*/
