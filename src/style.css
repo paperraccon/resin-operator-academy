@@ -64,3 +64,11 @@ button.menu-card{cursor:pointer}.menu-card.active{border-color:#d5a45e;backgroun
 .pause-controls{padding:12px 14px;background:#0d171c;border:1px solid #52636a;color:#c5d0d1;font:11px/1.65 'IBM Plex Mono'}
 .pause-controls p{margin:8px 0}
 .pause-controls b{color:#e4bb7d}
+
+/* Subtle relocation note and mobile flight controls */
+.move-note{display:block;margin-top:-12px;margin-bottom:20px;color:#879397;font:10px 'IBM Plex Mono';letter-spacing:.7px;opacity:.72}
+#touch-flight,#touch-descend{position:absolute;right:max(22px,env(safe-area-inset-right));pointer-events:auto;touch-action:manipulation;border:1px solid #d5a45e;background:#17252be8;color:#f0c27d;padding:11px 13px;font:700 8px 'IBM Plex Mono';letter-spacing:.7px;border-radius:3px}
+#touch-flight{top:max(86px,calc(env(safe-area-inset-top) + 76px))}
+#touch-descend{bottom:max(112px,calc(env(safe-area-inset-bottom) + 112px))}
+#touch-jump{bottom:max(174px,calc(env(safe-area-inset-bottom) + 174px))}
+#touch-flight:active,#touch-descend:active{background:#d6a35f;color:#172128}
