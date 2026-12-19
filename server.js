@@ -15,7 +15,7 @@ if (!existsSync(dataDir)) {
 const dbPath = path.join(dataDir, 'academy.sqlite');
 const db = new DatabaseSync(dbPath);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);');
+db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at); CREATE TABLE IF NOT EXISTS user_progress (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, progress_json TEXT NOT NULL, updated_at INTEGER NOT NULL);');
 
 const COOKIE = 'roa_session', SESSION_DAYS = 30;
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2','.wasm':'application/wasm'};
@@ -23,6 +23,9 @@ const userByLogin = db.prepare('SELECT * FROM users WHERE username_key = ?');
 const sessionInsert = db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)');
 const sessionDelete = db.prepare('DELETE FROM sessions WHERE token_hash = ?');
 const sessionUser = db.prepare('SELECT users.id, users.first_name, users.last_name FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?');
+const progressGet = db.prepare('SELECT progress_json, updated_at FROM user_progress WHERE user_id=?');
+const progressSave = db.prepare('INSERT INTO user_progress(user_id,progress_json,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET progress_json=excluded.progress_json,updated_at=excluded.updated_at');
+const progressDelete = db.prepare('DELETE FROM user_progress WHERE user_id=?');
 const failedLogins = new Map();
 
 function normalizeName(value) { return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' '); }
@@ -41,6 +44,17 @@ function loginAllowed(ip,key) { const e=failedLogins.get(ip+':'+key);if(!e||Date
 function recordFailure(ip,key) { const id=ip+':'+key,e=failedLogins.get(id)||{start:Date.now(),count:0};e.count++;failedLogins.set(id,e); }
 async function handleApi(req,res,url) {
   if(req.method==='GET'&&url.pathname==='/api/me')return json(res,200,{profile:getProfile(req)});
+  if(url.pathname==='/api/progress'){
+    const profile=getProfile(req);if(!profile)return json(res,401,{error:'Сначала войди в профиль.'});
+    if(req.method==='GET'){const row=progressGet.get(profile.id);return json(res,200,{progress:row?JSON.parse(row.progress_json):null,updatedAt:row?row.updated_at:null});}
+    if(req.method==='DELETE'){if(!sameOrigin(req))return json(res,403,{error:'Недопустимый источник запроса.'});progressDelete.run(profile.id);return json(res,200,{ok:true});}
+    if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается.'});
+    if(!sameOrigin(req))return json(res,403,{error:'Недопустимый источник запроса.'});
+    let body;try{body=await readBody(req)}catch(e){return json(res,400,{error:e.message})}
+    if(!body.progress||typeof body.progress!=='object'||Array.isArray(body.progress))return json(res,400,{error:'Некорректные данные сохранения.'});
+    const encoded=JSON.stringify(body.progress);if(encoded.length>12000)return json(res,413,{error:'Сохранение слишком большое.'});
+    progressSave.run(profile.id,encoded,Date.now());return json(res,200,{ok:true,updatedAt:Date.now()});
+  }
   if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается.'});
   if(!sameOrigin(req))return json(res,403,{error:'Недопустимый источник запроса.'});
   let body;try{body=await readBody(req)}catch(e){return json(res,400,{error:e.message})}
