@@ -3,7 +3,7 @@ import { rawMaterials, rawMaterialById, rawMaterialSourceStatus } from './raw-ma
 export function createIbcConsole() {
   const style = document.createElement('style');
   style.textContent = `
-  #ibc-console{position:fixed;inset:4vh 3vw;z-index:1000;display:none;background:#111b20;color:#eaf0ef;border:1px solid #b68b53;box-shadow:0 24px 80px #000b;font-family:Manrope,Arial,sans-serif;overflow:auto}
+  #ibc-console{position:fixed;inset:0;width:100vw;height:100dvh;z-index:1000;display:none;background:#0b1419;color:#eaf0ef;border:0;box-shadow:none;font-family:Manrope,Arial,sans-serif;overflow:hidden}
   #ibc-console.open{display:flex;flex-direction:column}
   #ibc-console *{box-sizing:border-box}
   .ic-head{display:flex;align-items:center;justify-content:space-between;padding:15px 20px;background:#1a2a31;border-bottom:1px solid #b68b5366}
@@ -40,6 +40,38 @@ export function createIbcConsole() {
   .ic-progress{height:5px;background:#405058;margin-top:8px;overflow:hidden}.ic-progress i{display:block;height:100%;width:0;background:#d7a45e;transition:width .1s}
   .ic-message{font:10px 'IBM Plex Mono',monospace;color:#e9c991;min-height:16px;margin-top:7px}
   .ic-foot{padding:9px 18px;background:#142128;color:#819398;font:9px 'IBM Plex Mono',monospace}
+  /* Desktop operator workstation layout */
+  #ibc-console.open{min-height:100dvh}
+  .ic-head{min-height:76px;padding:16px 26px;background:linear-gradient(90deg,#1c3038,#142229);border-bottom:1px solid #d2a15a55}
+  .ic-head h2{font-size:22px;letter-spacing:.7px}
+  .ic-head button{min-height:38px;padding:9px 16px;font:600 10px 'IBM Plex Mono',monospace;letter-spacing:.6px}
+  #ic-close{background:#4a3030;border-color:#8d5b51}
+  .ic-hud{min-height:48px;align-items:center;gap:28px;padding:10px 26px;background:#101e24}
+  .ic-main{grid-template-columns:minmax(460px,1.08fr) minmax(520px,1fr);gap:16px;padding:16px 22px;overflow:hidden}
+  .ic-card{background:linear-gradient(145deg,#1a2a31,#142128);border:1px solid #71808735;padding:16px;box-shadow:inset 0 1px #ffffff08}
+  .ic-card h3{font:600 11px 'IBM Plex Mono',monospace;letter-spacing:1px;padding-bottom:10px;border-bottom:1px solid #ffffff18}
+  #ic-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+  .ic-tile{min-width:0;aspect-ratio:1.12;background:linear-gradient(145deg,#e1e8e5,#aebcba);border:1px solid #839493;border-radius:2px;box-shadow:inset 0 0 0 2px #ffffff55}
+  .ic-tile:before{inset:24% 13% 13%;border-radius:2px}
+  .ic-tile span{top:5px;font-size:9px;letter-spacing:.5px}
+  .ic-tile small{bottom:4px;font-size:8px}
+  .ic-tile.selected{outline:3px solid #e7b76f;box-shadow:0 0 0 4px #e7b76f22}
+  .ic-right{grid-template-rows:minmax(150px,.9fr) minmax(170px,1fr) minmax(150px,.9fr);gap:12px;overflow:auto}
+  .ic-props{gap:8px}
+  .ic-prop{background:#0e1b21;border:1px solid #ffffff12;padding:10px}
+  .ic-prop small{font:9px 'IBM Plex Mono',monospace;letter-spacing:.5px}
+  .ic-prop b{font-size:12px}
+  .ic-note{font-size:11px}
+  #ic-tanks{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .ic-tank{min-height:66px;padding:10px;background:#102027;border-color:#53666d;font-size:11px}
+  .ic-tank:before{font-size:18px}
+  .ic-tank small{font-size:9px}
+  .ic-actions{gap:9px}
+  .ic-actions button{min-height:42px;padding:11px 14px;font:600 10px 'IBM Plex Mono',monospace}
+  .ic-pump{font-size:11px}
+  .ic-progress{height:7px}
+  .ic-message{font-size:11px;line-height:1.5}
+  .ic-foot{padding:11px 24px}
   @media(max-width:900px){
     #ibc-console{inset:0;max-height:100dvh;border:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
     .ic-head{position:sticky;top:0;z-index:5;padding:9px 10px;gap:8px}
