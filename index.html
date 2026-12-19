@@ -16,16 +16,28 @@
     </header>
     <button id="back-menu" type="button" aria-hidden="true" tabindex="-1">← МЕНЮ</button>
     <div id="crosshair"><i></i><b></b></div>
-    <div id="hint">WASD — движение <span>•</span> мышь — обзор <span>•</span> F — полёт <span>•</span> Space / Ctrl — вверх / вниз <span>•</span> E — действие</div>
+    <div id="hint">WASD — движение <span>•</span> мышь — обзор <span>•</span> M — телепорты <span>•</span> F — полёт <span>•</span> Space / Ctrl — вверх / вниз <span>•</span> E — действие</div>
     <div id="target"></div>
     <div id="touch-controls" aria-label="Сенсорное управление">
       <div id="look-zone" aria-label="Проведите пальцем, чтобы повернуть камеру"><span>ОБЗОР</span></div>
       <button id="touch-flight" type="button">РЕЖИМ ПОЛЁТА: ВЫКЛ</button>
+      <button id="touch-teleport" type="button">ТОЧКИ · M</button>
       <button id="touch-descend" type="button" style="display:none">ВНИЗ</button>
       <div id="move-pad" aria-label="Джойстик движения"><div id="move-stick"></div><small>ДВИЖЕНИЕ</small></div>
       <button id="touch-interact" type="button">ОСМОТРЕТЬ</button>
       <button id="touch-jump" type="button">ПРЫЖОК</button>
     </div>
+    <section id="teleport-menu" class="teleport-menu hidden" aria-label="Меню телепортации">
+      <div class="teleport-card glass">
+        <small class="eyebrow">НАВИГАЦИЯ ПО ТЕРРИТОРИИ</small>
+        <h2>Телепорты</h2>
+        <p>Пока доступна одна точка.</p>
+        <button id="teleport-factory" type="button">
+          <span><b>ЗАВОД «КРОНОХЕМ»</b><small>Вернуться в учебный цех</small></span><strong>↗</strong>
+        </button>
+        <button id="teleport-close" class="teleport-close" type="button">ЗАКРЫТЬ · M</button>
+      </div>
+    </section>
 
     <section id="main-menu" class="main-menu">
       <div class="menu-copy">
