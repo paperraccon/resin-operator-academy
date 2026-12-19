@@ -1,19 +1,23 @@
-// OpenStreetMap GeoJSON city-world loader for Resin Operator Academy.
-// Expects a GeoJSON FeatureCollection in WGS84 (EPSG:4326).
-// This module is intentionally not wired into main.js until a verified city extract is added.
+// OpenStreetMap GeoJSON city-world renderer for Resin Operator Academy.
+// Builds batched geometry so tens of thousands of OSM features do not create tens of thousands of draw calls.
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
 export function createCityWorld(scene, THREE, options = {}) {
   const {
-    url = '/data/mogilev-city.geojson',
-    center = [30.34298, 53.90902], // longitude, latitude: Mogilev city reference point
+    url = '/maps/mogilev-city.geojson',
+    center = [30.350597, 53.876159],
     metersPerUnit = 1,
-    maxFeatures = 50000,
+    maxFeatures = 90000,
     defaultBuildingHeight = 7,
     buildingColor = 0x788589,
     roadColor = 0x343b3e,
+    excludeBuildingRadius = 115,
+    onProgress = () => {}
   } = options;
 
   const root = new THREE.Group();
   root.name = 'Mogilev OSM city world';
+  root.visible = false;
   scene.add(root);
 
   const lonScale = 111320 * Math.cos(center[1] * Math.PI / 180);
@@ -22,19 +26,34 @@ export function createCityWorld(scene, THREE, options = {}) {
     (lon - center[0]) * lonScale / metersPerUnit,
     (lat - center[1]) * latScale / metersPerUnit
   );
-
   const roadWidths = {
     motorway: 12, trunk: 10, primary: 9, secondary: 7,
     tertiary: 6, residential: 5, unclassified: 4.5,
     service: 3.2, living_street: 4, pedestrian: 3.5,
-    footway: 1.5, path: 1.3, cycleway: 1.8
+    footway: 1.5, path: 1.3, cycleway: 1.8, track: 2.2
   };
+  const roadMaterial = new THREE.MeshStandardMaterial({ color: roadColor, roughness: 0.98 });
+  const buildingMaterial = new THREE.MeshStandardMaterial({ color: buildingColor, roughness: 0.88 });
+  let buildingCount = 0, roadCount = 0, processed = 0;
 
-  function line(points, width, material) {
+  function addBatchedMesh(parts, material, name) {
+    if (!parts.length) return;
+    const merged = mergeGeometries(parts, false);
+    for (const part of parts) part.dispose();
+    parts.length = 0;
+    if (!merged) return;
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.name = name;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    root.add(mesh);
+  }
+
+  let buildingParts = [], roadParts = [];
+  function addRoad(points, width) {
     if (!Array.isArray(points) || points.length < 2) return;
     const half = width / 2 / metersPerUnit;
-    const vertices = [];
-    const indices = [];
+    const vertices = [], indices = [];
     for (let i = 0; i < points.length; i++) {
       const p = project(points[i]);
       const prev = project(points[Math.max(0, i - 1)]);
@@ -52,14 +71,20 @@ export function createCityWorld(scene, THREE, options = {}) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.receiveShadow = true;
-    root.add(mesh);
+    roadParts.push(geometry);
+    roadCount++;
+    if (roadParts.length >= 350) addBatchedMesh(roadParts, roadMaterial, 'OSM roads');
   }
 
-  function building(rings, height, material) {
-    if (!Array.isArray(rings) || !rings.length || rings[0].length < 4) return;
+  function addBuilding(rings, height) {
+    if (!Array.isArray(rings) || !rings.length || !Array.isArray(rings[0]) || rings[0].length < 4) return;
     const outer = rings[0];
+    const centroid = outer.reduce((acc, coord) => {
+      acc[0] += coord[0]; acc[1] += coord[1]; return acc;
+    }, [0, 0]).map(value => value / outer.length);
+    const centerPoint = project(centroid);
+    if (Math.hypot(centerPoint.x, centerPoint.y) < excludeBuildingRadius) return;
+
     const shape = new THREE.Shape();
     outer.forEach((coord, i) => {
       const p = project(coord);
@@ -84,83 +109,62 @@ export function createCityWorld(scene, THREE, options = {}) {
       curveSegments: 1
     });
     geometry.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.y = 0.06;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    root.add(mesh);
+    geometry.translate(0, 0.06, 0);
+    buildingParts.push(geometry);
+    buildingCount++;
+    if (buildingParts.length >= 250) addBatchedMesh(buildingParts, buildingMaterial, 'OSM buildings');
   }
 
-  function visitFeature(feature, materials) {
+  function visitFeature(feature) {
     const geometry = feature?.geometry;
     const tags = feature?.properties || {};
     if (!geometry) return;
     if (tags.highway) {
-      const width = (roadWidths[tags.highway] || 3) / metersPerUnit;
-      if (geometry.type === 'LineString') line(geometry.coordinates, width, materials.road);
-      if (geometry.type === 'MultiLineString') geometry.coordinates.forEach(points => line(points, width, materials.road));
+      const width = roadWidths[tags.highway] || 3;
+      if (geometry.type === 'LineString') addRoad(geometry.coordinates, width);
+      else if (geometry.type === 'MultiLineString') geometry.coordinates.forEach(points => addRoad(points, width));
       return;
     }
-    if (!tags.building) return;
+    if (!tags.building || tags.building === 'no') return;
     const levels = Number(tags['building:levels']);
     const taggedHeight = Number.parseFloat(String(tags.height || '').replace(/[^\\d.]/g, ''));
     const height = Number.isFinite(taggedHeight) && taggedHeight > 0
       ? taggedHeight
       : (Number.isFinite(levels) && levels > 0 ? levels * 3 : defaultBuildingHeight);
-    if (geometry.type === 'Polygon') building(geometry.coordinates, height, materials.building);
-    if (geometry.type === 'MultiPolygon') geometry.coordinates.forEach(polygon => building(polygon, height, materials.building));
-  }
-
-  function normalizeData(data) {
-    if (data?.type === 'FeatureCollection' && Array.isArray(data.features)) return data;
-    if (!Array.isArray(data?.elements)) {
-      throw new Error('City data must be GeoJSON or an Overpass JSON response.');
-    }
-    const features = [];
-    for (const element of data.elements) {
-      if (element.type !== 'way' || !element.tags || !Array.isArray(element.geometry)) continue;
-      const coords = element.geometry
-        .filter(point => Number.isFinite(point.lon) && Number.isFinite(point.lat))
-        .map(point => [point.lon, point.lat]);
-      if (coords.length < 2) continue;
-      if (element.tags.highway) {
-        features.push({ type: 'Feature', properties: element.tags,
-          geometry: { type: 'LineString', coordinates: coords } });
-      } else if (element.tags.building && coords.length >= 4) {
-        if (coords[0][0] !== coords.at(-1)[0] || coords[0][1] !== coords.at(-1)[1]) coords.push(coords[0]);
-        features.push({ type: 'Feature', properties: element.tags,
-          geometry: { type: 'Polygon', coordinates: [coords] } });
-      }
-    }
-    return { type: 'FeatureCollection', features };
+    if (geometry.type === 'Polygon') addBuilding(geometry.coordinates, height);
+    else if (geometry.type === 'MultiPolygon') geometry.coordinates.forEach(polygon => addBuilding(polygon, height));
   }
 
   async function load() {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`City data request failed: HTTP ${response.status} (${url})`);
-    const rawData = await response.json();
-    const data = normalizeData(rawData);
-    const materials = {
-      road: new THREE.MeshStandardMaterial({ color: roadColor, roughness: 0.98 }),
-      building: new THREE.MeshStandardMaterial({ color: buildingColor, roughness: 0.88 })
-    };
-    let processed = 0;
-    for (const feature of data.features) {
-      if (processed >= maxFeatures) break;
-      visitFeature(feature, materials);
-      processed++;
+    const response = await fetch(url, { cache: 'force-cache' });
+    if (!response.ok) throw new Error('City map request failed: HTTP ' + response.status);
+    const data = await response.json();
+    if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
+      throw new Error('City map is not a valid GeoJSON FeatureCollection.');
     }
+    const total = Math.min(data.features.length, maxFeatures);
+    for (let i = 0; i < total; i++) {
+      visitFeature(data.features[i]);
+      processed++;
+      if (i > 0 && i % 1200 === 0) {
+        onProgress({ processed, total, buildings: buildingCount, roads: roadCount });
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+    }
+    addBatchedMesh(buildingParts, buildingMaterial, 'OSM buildings');
+    addBatchedMesh(roadParts, roadMaterial, 'OSM roads');
+    root.visible = true;
+    onProgress({ processed, total, buildings: buildingCount, roads: roadCount, complete: true });
     return {
       group: root,
       featuresProcessed: processed,
       featureCount: data.features.length,
+      buildingsRendered: buildingCount,
+      roadsRendered: roadCount,
       dispose() {
-        root.traverse(object => {
-          if (!object.isMesh) return;
-          object.geometry?.dispose();
-        });
-        materials.road.dispose();
-        materials.building.dispose();
+        root.traverse(object => { if (object.isMesh) object.geometry?.dispose(); });
+        roadMaterial.dispose();
+        buildingMaterial.dispose();
         scene.remove(root);
       }
     };
