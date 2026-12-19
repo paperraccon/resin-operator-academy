@@ -20,9 +20,10 @@ const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,280);
 camera.position.set(0,1.68,13);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.type=THREE.PCFShadowMap;
+sun.shadow.mapSize.set(768,768);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.12;
@@ -112,6 +113,16 @@ document.querySelector('#count').textContent=inspectables.length;
 const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0),keys={};
 let yaw=0,pitch=0,locked=false,selected=null;
 const ibcConsole=createIbcConsole();
+// Procedural Web Audio: no external sound downloads.
+let audioContext=null,masterGain=null,menuHum=null,workshopHum=null,lastStepAt=0;
+function ensureAudio(){if(audioContext)return;const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;audioContext=new AudioCtx();masterGain=audioContext.createGain();masterGain.gain.value=.22;masterGain.connect(audioContext.destination)}
+function tone(freq=440,duration=.08,volume=.12,type='sine'){if(!audioContext||!masterGain)return;const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,audioContext.currentTime);gain.gain.setValueAtTime(volume,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+duration);osc.connect(gain);gain.connect(masterGain);osc.start();osc.stop(audioContext.currentTime+duration)}
+function playUiSound(){ensureAudio();if(audioContext?.state==='suspended')audioContext.resume();tone(620,.055,.055,'triangle')}
+function playFootstep(){if(!audioContext||audioContext.state!=='running')return;const now=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.setValueAtTime(115,now);osc.frequency.exponentialRampToValueAtTime(48,now+.11);gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.12,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+.13);osc.connect(gain);gain.connect(masterGain);osc.start(now);osc.stop(now+.14)}
+function stopHum(which){const node=which==='menu'?menuHum:workshopHum;if(node){try{node.osc.stop();node.gain.disconnect()}catch{}if(which==='menu')menuHum=null;else workshopHum=null}}
+function startHum(which){ensureAudio();if(!audioContext||audioContext.state!=='running')return;stopHum(which);const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.value=which==='menu'?110:54;gain.gain.value=which==='menu'?.012:.028;osc.connect(gain);gain.connect(masterGain);osc.start();if(which==='menu')menuHum={osc,gain};else workshopHum={osc,gain}}
+document.addEventListener('pointerdown',()=>{ensureAudio();if(audioContext?.state==='suspended')audioContext.resume();playUiSound()},{capture:true});
+document.addEventListener('keydown',()=>{ensureAudio();if(audioContext?.state==='suspended')audioContext.resume()},{once:true});
 const companions=[];
 function makeCompanion(name,shirtColor,trouserColor,hairColor,isFemale=false){
  const g=new THREE.Group();scene.add(g);
@@ -153,12 +164,17 @@ for(const side of [-1,1]){
  firstPersonHands.add(hand);
 }
 player.position.set(0,0,13);player.visible=false;
-makeCompanion('АНДРЕЙ КУРАНТ',0x777e58,0x3e4544,0x302a25,false);
-makeCompanion('ЛЕРА МАНЧУК',0x9a5964,0x343b4b,0x4a3027,true);
-companions[0].group.position.set(-5,0,5);companions[1].group.position.set(19,0,8);
+makeCompanion('КОЛЯ ПРОБИРКА',0x4c7180,0x35444a,0x302a25,false);
+makeCompanion('АНДРЕЙ СМОЛА',0x777e58,0x3e4544,0x302a25,false);
+makeCompanion('ЛЕРА ФОРМАЛЬДЕГИД',0x9a5964,0x343b4b,0x4a3027,true);
+companions[0].group.position.set(-5,0,5);companions[1].group.position.set(19,0,8);companions[2].group.position.set(1,0,8);
 function updateCompanions(dt){
  const online=multiplayer.isOnlineMode();
- const routes=[[new THREE.Vector3(-5,0,5),new THREE.Vector3(1,0,5),new THREE.Vector3(8,0,-5),new THREE.Vector3(8,0,4)],[new THREE.Vector3(19,0,8),new THREE.Vector3(18,0,5.8),new THREE.Vector3(1,0,-3),new THREE.Vector3(10,0,-5)]];
+ const routes=[
+ [new THREE.Vector3(-5,0,5),new THREE.Vector3(1,0,5),new THREE.Vector3(8,0,-5),new THREE.Vector3(8,0,4),new THREE.Vector3(-2,0,8)],
+ [new THREE.Vector3(19,0,8),new THREE.Vector3(18,0,5.8),new THREE.Vector3(1,0,-3),new THREE.Vector3(10,0,-5),new THREE.Vector3(5,0,7)],
+ [new THREE.Vector3(1,0,8),new THREE.Vector3(-7,0,1),new THREE.Vector3(2,0,-6),new THREE.Vector3(11,0,2),new THREE.Vector3(15,0,8)]
+];
  for(let i=0;i<companions.length;i++){
   const c=companions[i];c.group.visible=workshopActive&&!online;if(!workshopActive||online)continue;
   if(!c.destination){c.destination=routes[i][c.waypoint%routes[i].length].clone();c.waypoint++}
@@ -187,11 +203,11 @@ crewPanel.innerHTML='<div style="display:flex;justify-content:space-between;alig
 app.appendChild(crewPanel);let activeCrew=null;
 function renderCrewPanel(){if(!activeCrew)return;const task=activeCrew.task;document.querySelector('#crew-status').textContent=task?'Задание: '+task.title+' · '+task.status:activeCrew.lastTask?'Последнее задание выполнено: '+activeCrew.lastTask:'Сейчас свободен. Можно поговорить или поручить учебную задачу.'}
 function openCrewPanel(c){
- activeCrew=c;crewPanel.style.display='block';document.querySelector('#crew-name').textContent=c===companions[0]?'Андрей Курант':'Лера Манчук';document.querySelector('#crew-dialogue').textContent='';
+ activeCrew=c;crewPanel.style.display='block';document.querySelector('#crew-name').textContent=c===companions[0]?'Коля Пробирка':c===companions[1]?'Андрей Смола':'Лера Формальдегид';document.querySelector('#crew-dialogue').textContent='';
  const actions=document.querySelector('#crew-actions');actions.innerHTML='';
- const choices=c===companions[0]?[['Проверить насос P-301',-5,5],['Проверить насос P-302',1,5]]:[['Проверить пост IBC',18,5.8],['Проверить шкаф управления',19,8]];
+ const choices=c===companions[1]?[['Проверить насос P-301',-5,5],['Проверить насос P-302',1,5]]:c===companions[0]?[['Осмотреть реактор R-101',-6,-3],['Проверить проход между насосами',1,5]]:[['Проверить пост IBC',18,5.8],['Проверить шкаф управления',19,8]];
  for(const [title,x,z] of choices){const button=document.createElement('button');button.textContent='Поручить: '+title;button.style.cssText='padding:12px;background:#38535b;color:white;border:1px solid #71919a;border-radius:7px;text-align:left';button.onclick=()=>{c.task={title,status:'Выполняется'};c.destination=new THREE.Vector3(x,0,z);document.querySelector('#crew-dialogue').textContent='Принято. Выполню и доложу.';renderCrewPanel()};actions.appendChild(button)}
- const talk=document.createElement('button');talk.textContent='Поговорить';talk.style.cssText='padding:12px;background:#8a6537;color:white;border:0;border-radius:7px';talk.onclick=()=>{document.querySelector('#crew-dialogue').textContent=c===companions[0]?'Андрей: Проверю оборудование и сообщу, если замечу проблему.':'Лера: Я осмотрю участок и вернусь с результатом.'};actions.appendChild(talk);renderCrewPanel();
+ const talk=document.createElement('button');talk.textContent='Поговорить';talk.style.cssText='padding:12px;background:#8a6537;color:white;border:0;border-radius:7px';talk.onclick=()=>{document.querySelector('#crew-dialogue').textContent=c===companions[0]?'Коля: Я тут вообще-то просто мимо проходил!':c===companions[1]?'Андрей: Если что, я ничего не трогал!':'Лера: Сейчас разберёмся. Наверное.'};actions.appendChild(talk);renderCrewPanel();
 }
 document.querySelector('#crew-close').addEventListener('click',()=>{crewPanel.style.display='none';activeCrew=null});
 crewPanel.addEventListener('pointerdown',e=>e.stopPropagation());crewPanel.addEventListener('click',e=>e.stopPropagation());
@@ -201,8 +217,9 @@ ambientCaption.id='ambient-caption';
 ambientCaption.style.cssText='position:fixed;z-index:24;left:50%;bottom:clamp(72px,12vh,120px);transform:translateX(-50%);width:min(720px,calc(100vw - 32px));padding:13px 18px;border:1px solid #c99a55;border-radius:10px;background:rgba(10,20,25,.94);color:#f4eee3;text-align:center;font:600 17px/1.4 Arial;box-shadow:0 8px 30px #0008;pointer-events:none;display:none';
 app.appendChild(ambientCaption);
 const ambientLines=[
- {speaker:companions[1],name:'Лера',lines:['Колечка, иди ести','Коля ну ты нормальный?']},
- {speaker:companions[0],name:'Андрей',lines:['Ебать тема','Химия это пизда','Смолу варишь?']}
+ {speaker:companions[0],name:'Коля Пробирка',lines:['Народ, заводу пизда!','Кто-нибудь видел, где тут кнопка «спокойно»?','Я только отвернулся — и опять всё пищит!','Андрей, помогай, тут полный бардак!']},
+ {speaker:companions[1],name:'Андрей Смола',lines:['Коля, помогай нам! Тут всё мигает!','Заводу пизда! Кто вызвал начальника?','Лера, ты это видишь?!','Я ничего не трогал, оно само!','Кто оставил тележку посреди прохода?']},
+ {speaker:companions[2],name:'Лера Формальдегид',lines:['Спокойно! Хотя нет, уже поздно!','Коля, помогай нам, тут опять тревога!','У нас тут полный химический цирк!','Коллеги, делаем вид, что всё под контролем!','Кто-нибудь, объясните, почему всё пищит?']}
 ];
 let nextAmbientLineAt=0,ambientCaptionUntil=0;
 function showAmbientLine(entry,line){
@@ -218,7 +235,7 @@ function showAmbientLine(entry,line){
  c.bubbleTexture.needsUpdate=true;c.bubble.visible=true;c.speechUntil=performance.now()+5600;
  ambientCaption.textContent=entry.name+': «'+line+'»';ambientCaption.style.display='block';ambientCaptionUntil=performance.now()+5600;
  if('speechSynthesis' in window&&'SpeechSynthesisUtterance' in window){
-  try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(line);utterance.lang='ru-RU';utterance.rate=.96;utterance.pitch=entry.name==='Лера'?1.08:.92;const voices=window.speechSynthesis.getVoices();const russianVoice=voices.find(v=>v.lang?.toLowerCase().startsWith('ru'));if(russianVoice)utterance.voice=russianVoice;window.speechSynthesis.speak(utterance)}catch(error){console.warn('Озвучка реплики недоступна:',error)}
+  try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(line);utterance.lang='ru-RU';utterance.rate=.96;utterance.pitch=entry.name.includes('Лера')?1.12:.9;const voices=window.speechSynthesis.getVoices();const russianVoice=voices.find(v=>v.lang?.toLowerCase().startsWith('ru'));if(russianVoice)utterance.voice=russianVoice;window.speechSynthesis.speak(utterance)}catch(error){console.warn('Озвучка реплики недоступна:',error)}
  }
 }
 function updateAmbientDialogue(){
@@ -227,8 +244,8 @@ function updateAmbientDialogue(){
  for(const entry of ambientLines)if(entry.speaker.speechUntil&&now>entry.speaker.speechUntil){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}
  if(ambientCaptionUntil&&now>ambientCaptionUntil){ambientCaption.style.display='none';ambientCaptionUntil=0}
  if(!workshopActive)return;
- if(!nextAmbientLineAt)nextAmbientLineAt=now+300000+Math.random()*300000;
- if(now>=nextAmbientLineAt){const entry=ambientLines[Math.floor(Math.random()*ambientLines.length)];const line=entry.lines[Math.floor(Math.random()*entry.lines.length)];showAmbientLine(entry,line);nextAmbientLineAt=now+300000+Math.random()*300000}
+ if(!nextAmbientLineAt)nextAmbientLineAt=now+9000+Math.random()*7000;
+ if(now>=nextAmbientLineAt){const entry=ambientLines[Math.floor(Math.random()*ambientLines.length)];const line=entry.lines[Math.floor(Math.random()*entry.lines.length)];showAmbientLine(entry,line);nextAmbientLineAt=now+18000+Math.random()*17000}
 }
 const mainMenu=document.querySelector('#main-menu');
 const theoryScreen=document.querySelector('#theory-screen');
@@ -262,10 +279,10 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 initTheory();
 document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.style.display='none';theoryScreen.style.display='flex';backMenu.style.display='inline-block'});
 const backMenu=document.querySelector('#back-menu');
-function startWorkshop(){if(workshopActive)return;mainMenu.style.display='none';theoryScreen.style.display='none';welcome.style.display='none';backMenu.style.display='inline-block';workshopActive=true;friendSystem?.setVisible(!multiplayer.isOnlineMode()||multiplayer.isFriendSession());nextAmbientLineAt=performance.now()+300000+Math.random()*300000;player.visible=false;if(!multiplayer.isOnlineMode()&&savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-24,24),0,THREE.MathUtils.clamp(savedWorld.player.z,-16,16));player.rotation.y=Number(savedWorld.player.rotation)||0}else if(!multiplayer.isOnlineMode()){player.position.set(0,0,13)};player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}}
+function startWorkshop(){if(workshopActive)return;stopHum('menu');startHum('workshop');mainMenu.style.display='none';theoryScreen.style.display='none';welcome.style.display='none';backMenu.style.display='inline-block';workshopActive=true;friendSystem?.setVisible(!multiplayer.isOnlineMode()||multiplayer.isFriendSession());nextAmbientLineAt=performance.now()+9000+Math.random()*7000;player.visible=false;if(!multiplayer.isOnlineMode()&&savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-24,24),0,THREE.MathUtils.clamp(savedWorld.player.z,-16,16));player.rotation.y=Number(savedWorld.player.rotation)||0}else if(!multiplayer.isOnlineMode()){player.position.set(0,0,13)};player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}}
 document.querySelector('#open-workshop').addEventListener('click',startWorkshop);
 
-backMenu.addEventListener('click',async()=>{const saved=await saveGameProgress();if(!saved){pauseStatus.textContent='Не удалось сохранить прогресс. Проверь подключение и повтори выход.';pauseOverlay.style.display='grid';paused=true;return}multiplayer.leave();friendSystem?.setVisible(false);releasePointerLock();if('speechSynthesis' in window)window.speechSynthesis.cancel();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
+backMenu.addEventListener('click',async()=>{const saved=await saveGameProgress();if(!saved){pauseStatus.textContent='Не удалось сохранить прогресс. Проверь подключение и повтори выход.';pauseOverlay.style.display='grid';paused=true;return}multiplayer.leave();friendSystem?.setVisible(false);releasePointerLock();if('speechSynthesis' in window)window.speechSynthesis.cancel();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';stopHum('workshop');startHum('menu');camera.position.set(0,1.68,13);yaw=0;pitch=0});
 
 const pauseStyle=document.createElement('style');
 pauseStyle.textContent=`
@@ -349,9 +366,9 @@ if(touchDevice){
  const endLook=e=>{if(e.pointerId===lookPointer)lookPointer=null};look.addEventListener('pointerup',endLook);look.addEventListener('pointercancel',endLook);
  document.querySelector('#touch-interact').addEventListener('click',interact);
 }
-let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
-const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
+let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.75:1.15));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
+const clock=new THREE.Clock();let lastFrameAt=0;
+function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrameAt<20)return;lastFrameAt=now;const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;if(moving&&now-lastStepAt>330){playFootstep();lastStepAt=now}playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
 animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.85:1.35))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.75:1.15))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
