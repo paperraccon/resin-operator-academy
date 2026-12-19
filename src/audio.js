@@ -2,7 +2,7 @@ export function createAudioSystem(){
  const defaults={master:.72,music:.38,effects:.72,voices:.9,muted:false};
  let settings={...defaults};try{settings={...settings,...JSON.parse(localStorage.getItem('roa-audio-settings')||'{}')}}catch{}
  let ctx=null,master=null,musicBus=null,effectsBus=null,voiceBus=null,plantNodes=[],menuNodes=[];
- let noiseBuffer=null,voices=[],voiceReady=false,lastSpeech=0;
+ let noiseBuffer=null,voices=[],voiceReady=false,lastSpeech=0,activeHum=null;
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
  const clamp=v=>Math.max(0,Math.min(1,Number(v)||0));
  function save(){try{localStorage.setItem('roa-audio-settings',JSON.stringify(settings))}catch{}applyVolumes()}
@@ -23,12 +23,12 @@ export function createAudioSystem(){
  function ui(){if(!ctx||ctx.state!=='running')return;tone(740,.055,.07,'triangle');tone(980,.045,.035,'sine')}
  function footstep(running=false){if(!ctx||ctx.state!=='running')return;const t=ctx.currentTime;const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=noiseBuffer;filter.type='lowpass';filter.frequency.value=running?420:300;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(running?.22:.16,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.16);src.connect(filter);filter.connect(g);g.connect(effectsBus);src.start(t);src.stop(t+.17);tone(running?92:72,.1,running?.12:.09,'sine',effectsBus,35)}
  function startHum(kind){
-  unlock().then(()=>{if(!ctx||ctx.state!=='running')return;stopGroup(kind==='menu'?menuNodes:plantNodes);const group=kind==='menu'?menuNodes:plantNodes;
+  activeHum=kind;unlock().then(()=>{if(activeHum!==kind||!ctx||ctx.state!=='running')return;stopGroup(kind==='menu'?menuNodes:plantNodes);const group=kind==='menu'?menuNodes:plantNodes;
    if(kind==='menu'){const o=ctx.createOscillator(),g=ctx.createGain(),filter=ctx.createBiquadFilter();o.type='sine';o.frequency.value=82;filter.type='lowpass';filter.frequency.value=160;g.gain.value=.028;o.connect(filter);filter.connect(g);g.connect(musicBus);o.start();group.push(o);group.push(g)}
    else{const motor=ctx.createOscillator(),motorGain=ctx.createGain(),harm=ctx.createOscillator(),harmGain=ctx.createGain();motor.type='sawtooth';motor.frequency.value=49.8;motorGain.gain.value=.012;harm.type='sine';harm.frequency.value=99.6;harmGain.gain.value=.009;const fan=noise(musicBus,480,.3,.045,0,true);motor.connect(motorGain);motorGain.connect(musicBus);harm.connect(harmGain);harmGain.connect(musicBus);motor.start();harm.start();group.push(motor,motorGain,harm,harmGain,fan.src,fan.amp)}
   })
  }
- function stopHum(){stopGroup(menuNodes);stopGroup(plantNodes)}
+ function stopHum(){activeHum=null;stopGroup(menuNodes);stopGroup(plantNodes)}
  function loadVoices(){if(!('speechSynthesis'in window))return;voices=window.speechSynthesis.getVoices();voiceReady=voices.length>0}
  if('speechSynthesis'in window){loadVoices();window.speechSynthesis.addEventListener?.('voiceschanged',loadVoices)}
  function speak(name,line){
