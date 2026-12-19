@@ -34,6 +34,13 @@ export function createCityWorld(scene, THREE, options = {}) {
   };
   const roadMaterial = new THREE.MeshStandardMaterial({ color: roadColor, roughness: 0.98 });
   const buildingMaterial = new THREE.MeshStandardMaterial({ color: buildingColor, roughness: 0.88 });
+  const terrainMaterial = new THREE.MeshStandardMaterial({ color: 0x66716e, roughness: 1 });
+  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(50000, 80000), terrainMaterial);
+  terrain.name = 'OSM city ground';
+  terrain.rotation.x = -Math.PI / 2;
+  terrain.position.y = -0.16;
+  terrain.receiveShadow = false;
+  root.add(terrain);
   let buildingCount = 0, roadCount = 0, processed = 0;
 
   function addBatchedMesh(parts, material, name) {
@@ -165,6 +172,7 @@ export function createCityWorld(scene, THREE, options = {}) {
         root.traverse(object => { if (object.isMesh) object.geometry?.dispose(); });
         roadMaterial.dispose();
         buildingMaterial.dispose();
+        terrainMaterial.dispose();
         scene.remove(root);
       }
     };
