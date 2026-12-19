@@ -35,7 +35,41 @@ export function createHazards(scene, THREE, player) {
     barrels.push({ group, marker, phase: 'idle', timer: 0, x: 0, z: 0, vx: 0, vz: 0, hit: false });
   }
 
-  let nextSpawn = 2.5, lives = 3, invulnerable = 0, active = false, alertTimer = 0;
+  let nextSpawn = 2.5, lives = 3, invulnerable = 0, active = false, alertTimer = 0, forkliftDirection = 1, forkliftAlert = false;
+  // Moving forklift on the marked service road. Its route and warning are part of the evasion exercise.
+  const forklift = new THREE.Group();
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xd7a13e, metalness: .18, roughness: .5 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x20292c, metalness: .25, roughness: .72 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x8db5bd, metalness: .12, roughness: .2, transparent: true, opacity: .58 });
+  const addPart = (size, pos, mat) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+    mesh.position.set(...pos); mesh.castShadow = true; mesh.receiveShadow = true; forklift.add(mesh); return mesh;
+  };
+  addPart([2.35,.42,1.25],[0,.72,0],yellow);
+  addPart([.95,.62,1.08],[-.42,1.18,0],yellow);
+  addPart([.82,.9,.94],[-.42,1.82,0],glass);
+  addPart([.1,1.45,.1],[-.88,1.7,-.48],black);
+  addPart([.1,1.45,.1],[-.88,1.7,.48],black);
+  addPart([.1,.1,1.05],[-.88,2.42,0],black);
+  addPart([.12,2.15,.12],[.92,1.45,-.48],black);
+  addPart([.12,2.15,.12],[.92,1.45,.48],black);
+  addPart([.12,.12,1.08],[.92,2.52,0],black);
+  addPart([.16,1.75,.12],[1.02,1.3,-.48],yellow);
+  addPart([.16,1.75,.12],[1.02,1.3,.48],yellow);
+  addPart([1.55,.12,.13],[1.78,.28,-.31],black);
+  addPart([1.55,.12,.13],[1.78,.28,.31],black);
+  for (const x of [-.78,.72]) for (const z of [-.69,.69]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.2,16), black);
+    wheel.rotation.x = Math.PI / 2; wheel.position.set(x,.34,z); wheel.castShadow = true; forklift.add(wheel);
+  }
+  const beaconMat = new THREE.MeshStandardMaterial({ color: 0xff6a32, emissive: 0x9b2b0d, emissiveIntensity: 1.8 });
+  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.16,12), beaconMat);
+  beacon.position.set(-.42,2.48,0); forklift.add(beacon);
+  const beaconLight = new THREE.PointLight(0xff5a30, 2.2, 6);
+  beaconLight.position.copy(beacon.position); forklift.add(beaconLight);
+  forklift.position.set(-70,0,12); scene.add(forklift);
+
+
   const spawn = barrel => {
     let x = 0, z = 0, tries = 0;
     do {
@@ -52,6 +86,15 @@ export function createHazards(scene, THREE, player) {
     alert.style.display = 'block'; alertTimer = 2.1;
   };
 
+  function hitPlayer(message) {
+    if (invulnerable > 0) return;
+    lives--; invulnerable = 2.4;
+    player.position.set(0, 0, 13);
+    alert.textContent = message;
+    alert.style.display = 'block'; alertTimer = 2.6;
+    if (lives <= 0) lives = 3;
+  }
+
   function update(dt, enabled) {
     if (!enabled) {
       if (active) {
@@ -62,6 +105,20 @@ export function createHazards(scene, THREE, player) {
       return;
     }
     if (!active) { active = true; lives = 3; nextSpawn = 2.5; hud.style.display = 'block'; }
+    forklift.position.x += forkliftDirection * 4.4 * dt;
+    if (forklift.position.x > 70) { forklift.position.x = 70; forkliftDirection = -1; }
+    if (forklift.position.x < -70) { forklift.position.x = -70; forkliftDirection = 1; }
+    forklift.rotation.y = forkliftDirection > 0 ? 0 : Math.PI;
+    const forkliftDistance = Math.hypot(forklift.position.x - player.position.x, 12 - player.position.z);
+    beacon.visible = beaconLight.visible = Math.sin(performance.now() * .012) > -.15;
+    if (forkliftDistance < 10 && !forkliftAlert) {
+      alert.textContent = 'ПОГРУЗЧИК ПРИБЛИЖАЕТСЯ! ОСВОБОДИ ПРОЕЗД!';
+      alert.style.display = 'block'; alertTimer = 2.1; forkliftAlert = true;
+    }
+    if (forkliftDistance > 13) forkliftAlert = false;
+    if (invulnerable <= 0 && player.position.y < 1.1 && Math.abs(forklift.position.x - player.position.x) < 1.55 && Math.abs(12 - player.position.z) < 1.45) {
+      hitPlayer('СТОЛКНОВЕНИЕ С ПОГРУЗЧИКОМ! ВЕРНИСЬ В БЕЗОПАСНУЮ ЗОНУ.');
+    }
     invulnerable = Math.max(0, invulnerable - dt);
     alertTimer = Math.max(0, alertTimer - dt);
     if (alertTimer <= 0 && !barrels.some(b => b.phase === 'warning')) alert.style.display = 'none';
@@ -94,18 +151,14 @@ export function createHazards(scene, THREE, player) {
         b.group.rotation.z += dt * 4.5;
         b.vx *= Math.pow(.18, dt); b.vz *= Math.pow(.18, dt);
         if (invulnerable <= 0 && player.position.y < .9 && Math.hypot(player.position.x - b.x, player.position.z - b.z) < 1.12) {
-          lives--; invulnerable = 2.4;
-          player.position.set(0, 0, 13);
-          alert.textContent = lives > 0 ? 'ТЕБЯ ЗАДЕЛО БОЧКОЙ! ВЕРНИСЬ В БЕЗОПАСНУЮ ЗОНУ.' : 'ТРЕНИРОВКА ПРОВАЛЕНА · ПОВТОРНЫЙ ЗАПУСК';
-          alert.style.display = 'block'; alertTimer = 2.6;
-          if (lives <= 0) lives = 3;
+          hitPlayer(lives > 1 ? 'ТЕБЯ ЗАДЕЛО БОЧКОЙ! ВЕРНИСЬ В БЕЗОПАСНУЮ ЗОНУ.' : 'ТРЕНИРОВКА ПРОВАЛЕНА · ПОВТОРНЫЙ ЗАПУСК');
         }
         if (b.timer <= 0 || Math.hypot(b.x, b.z) > 30) {
           b.phase = 'idle'; b.group.visible = false; b.marker.visible = false;
         }
       }
     }
-    hud.textContent = 'ОПАСНОСТЬ В ЦЕХЕ · ОСТАЛОСЬ: ' + '♥'.repeat(lives) + '♡'.repeat(3 - lives) + ' · SHIFT — БЕГ · SPACE — ПРЫЖОК';
+    hud.textContent = 'ОПАСНОСТЬ В ЦЕХЕ · ОСТАЛОСЬ: ' + '♥'.repeat(lives) + '♡'.repeat(3 - lives) + ' · SHIFT — БЕГ · SPACE — ПРЫЖОК · ПОГРУЗЧИК НА МАРШРУТЕ';
   }
   return { update };
 }
