@@ -12,7 +12,7 @@ import { createAudioSystem } from './audio.js';
 const audio=createAudioSystem();
 
 let currentProfile = null, friendSystem = null;
-initAuthGate({ onAuthenticated: async profile => { currentProfile = profile; await loadGameProgress(); friendSystem?.start(); }, onBeforeLogout: async () => { friendSystem?.stop(); const saved = await saveGameProgress(); multiplayer?.leave(); currentProfile = null; return saved; } });
+initAuthGate({ onAuthenticated: async profile => { currentProfile = profile; await loadGameProgress(); friendSystem?.start(); }, onBeforeLogout: async () => { const saved = await saveGameProgress(); if (!saved) return false; friendSystem?.stop(); multiplayer?.leave(); currentProfile = null; return true; } });
 
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
