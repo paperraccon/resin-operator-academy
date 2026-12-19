@@ -71,7 +71,7 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
     if(signal.description){await pc.setRemoteDescription(signal.description);while(p.candidates.length)await pc.addIceCandidate(p.candidates.shift());if(signal.description.type==='offer'){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);send({type:'signal',to:from,signal:{description:pc.localDescription}})}}
     else if(signal.candidate){if(pc.remoteDescription)await pc.addIceCandidate(signal.candidate);else p.candidates.push(signal.candidate)}
   }
-  function showRoom(){ $('online-room').style.display='block';$('online-room-code').textContent=roomCode||'';$('online-code').value=roomCode||'';rosterText(); }
+  function showRoom(){ $('online-room').style.display='block';rosterText(); }
   function closeSocket() {
     connected=false;if(socket){socket.onclose=null;socket.close();socket=null}
     for(const id of [...peers.keys()])removePeer(id);selfId=null;roomCode=null;
@@ -84,7 +84,8 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
     socket.onmessage=async event=>{
       let d;try{d=JSON.parse(event.data)}catch{return}
       if(d.type==='error'){status(d.message||'Не удалось подключиться.');closeSocket();return}
-      if(d.type==='room-created'||d.type==='room-joined'){selfId=d.id;roomCode=d.room;connected=true;status('Подключено. Ожидаем остальных участников. Максимум — 6 человек.');for(const p of(d.peers||[]))await ensurePeer(p.id,p.name);showRoom();return}
+      if(d.type==='room-created'||d.type==='room-joined'){selfId=d.id;roomCode=d.room;connected=true;roomCount=d.count||((d.peers||[]).length+1);status('Ты в общем онлайн-цехе.');for(const p of(d.peers||[]))await ensurePeer(p.id,p.name);showRoom();return}
+      if(d.type==='room-count'){roomCount=d.count||0;rosterText();return}
       if(d.type==='peer-joined'){await ensurePeer(d.id,d.name);return}
       if(d.type==='peer-left'){removePeer(d.id);status('Участник вышел. Комната остаётся открытой.');return}
       if(d.type==='state'){const p=peers.get(d.id);if(p&&d.position){p.avatar.position.set(d.position.x,0,d.position.z);p.avatar.rotation.y=Number(d.rotation)||0}return}
@@ -99,13 +100,13 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
     else micEnabled=!micEnabled;
     localStream.getAudioTracks().forEach(t=>{t.enabled=micEnabled});$('online-voice').textContent=micEnabled?'ВЫКЛЮЧИТЬ МИКРОФОН':'ВКЛЮЧИТЬ МИКРОФОН';
   }
-  function open(){overlay.style.display='grid';const code=new URLSearchParams(location.search).get('room');if(code&&!$('online-code').value)$('online-code').value=code.toUpperCase()}
+  function open(){overlay.style.display='grid'}
   $('online-join-global').addEventListener('click',()=>{onlineMode=true;connect('join-global')});
   $('online-close').addEventListener('click',()=>{overlay.style.display='none'});
   $('online-voice').addEventListener('click',toggleMic);
   $('online-leave').addEventListener('click',()=>{onlineMode=false;send({type:'leave'});closeSocket();status('Ты покинул общий онлайн.')});
   $('online-enter').addEventListener('click',()=>{overlay.style.display='none';const a=document.querySelector('#open-workshop'),b=document.querySelector('#enter');if(a&&a.offsetParent)a.click();if(b&&b.offsetParent)b.click()});
-  const card=document.createElement('button');card.className='menu-card active';card.id='online-card';card.innerHTML='<span class="card-number">06 / СОВМЕСТНО</span><b>Онлайн-режим</b><small>Закрытые комнаты, до 6 игроков и голосовая связь</small><span class="card-action">СОЗДАТЬ КОМНАТУ ↗</span>';card.addEventListener('click',open);
+  const card=document.createElement('button');card.className='menu-card active';card.id='online-card';card.innerHTML='<span class="card-number">06 / СОВМЕСТНО</span><b>Онлайн-режим</b><small>Общий постоянный цех, до 6 игроков и голосовая связь</small><span class="card-action">ВОЙТИ В ОБЩИЙ ОНЛАЙН ↗</span>';card.addEventListener('click',open);
   const grid=document.querySelector('.menu-grid');if(grid)grid.appendChild(card);
   function update(){for(const p of peers.values())p.avatar.visible=!!isActive();if(!connected||!isActive())return;const now=performance.now();if(now-lastStateAt<100)return;lastStateAt=now;send({type:'state',position:{x:Number(player.position.x.toFixed(2)),z:Number(player.position.z.toFixed(2))},rotation:Number(player.rotation.y.toFixed(3))})}
   return {open,update,leave(){onlineMode=false;if(connected)send({type:'leave'});closeSocket()},isConnected:()=>connected,isOnlineMode:()=>onlineMode};
