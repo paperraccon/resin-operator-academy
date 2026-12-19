@@ -210,10 +210,21 @@ ambientCaption.id='ambient-caption';
 ambientCaption.style.cssText='position:fixed;z-index:24;left:50%;bottom:clamp(72px,12vh,120px);transform:translateX(-50%);width:min(720px,calc(100vw - 32px));padding:13px 18px;border:1px solid #c99a55;border-radius:10px;background:rgba(10,20,25,.94);color:#f4eee3;text-align:center;font:600 17px/1.4 Arial;box-shadow:0 8px 30px #0008;pointer-events:none;display:none';
 app.appendChild(ambientCaption);
 const ambientLines=[
- {speaker:companions[0],name:'Коля Пробирка',lines:['Народ, заводу пизда!','Кто-нибудь видел, где тут кнопка «спокойно»?','Я только отвернулся — и опять всё пищит!','Андрей, помогай, тут полный бардак!']},
- {speaker:companions[1],name:'Андрей Смола',lines:['Коля, помогай нам! Тут всё мигает!','Заводу пизда! Кто вызвал начальника?','Лера, ты это видишь?!','Я ничего не трогал, оно само!','Кто оставил тележку посреди прохода?']},
- {speaker:companions[2],name:'Лера Формальдегид',lines:['Спокойно! Хотя нет, уже поздно!','Коля, помогай нам, тут опять тревога!','У нас тут полный химический цирк!','Коллеги, делаем вид, что всё под контролем!','Кто-нибудь, объясните, почему всё пищит?']}
+ {speaker:companions[0],name:'Коля Пробирка',lines:['Народ, заводу пизда! Я только кофе налил!','Андрей! Оно опять пищит! Я даже не рядом стоял!','Кто-нибудь видел инструкцию? Только не говорите, что она под реактором.','Я не паникую. Я просто очень быстро сообщаю о катастрофе!','Лера, скажи, что это штатный звук. Ну пожалуйста.','Всё под контролем! У кого контроль — не знаю, но он точно есть!','Я нажал одну кнопку. Почему теперь мигают все остальные?','Если меня спросят, я был в столовой.','Тут что-то капает. Надеюсь, это не то, о чём я думаю.','Я предлагаю эвакуироваться. Прямо сейчас. И без обсуждений!']},
+ {speaker:companions[1],name:'Андрей Смола',lines:['Коля, отойди от панели. Медленно. Руки убрал.','Я ничего не трогал. Оно само решило устроить концерт.','Кто поставил ведро под трубой? Это не ремонт, это интерьер!','Спокойно, коллеги. Паника по графику — после обеда.','Если лампочка красная, это не значит, что она праздничная.','Коля, помогай нам! Хотя стой. Сначала перестань мешать.','Я видел многое. Но чтобы насос сам на себя обиделся — впервые.','Работаем по инструкции. У кого инструкция? Коля, не жуй её!','Всё, я официально требую премию за моральный ущерб.','Лера, запиши: сегодня мы снова победили здравый смысл.']},
+ {speaker:companions[2],name:'Лера Формальдегид',lines:['Два взрослых человека. И ни одного взрослого решения.','Коля, не трогай это. Твоё любопытство уже внесено в журнал аварий.','Андрей, ты так уверенно говоришь, что я почти поверила.','Если кто-то спросит, это была учебная тревога. Очень убедительная.','Я бы пошутила, но вы и так сегодня главная шутка.','Коллеги, делаем вид, что всё под контролем. Особенно начальник.','Коля, убери руки. Это кнопка, а не кнопка вызова удачи.','Андрей, твой план звучит прекрасно. Жаль, что он не работает.','Я записала ваше объяснение. В графу «фантастика».','Кто-нибудь объяснит, почему тут опять пахнет приключениями?']}
 ];
+const banter=[
+ [0,'Народ, заводу пизда! Я только кофе налил!',1,'Коля, это ты опять к панели подходил?'],
+ [1,'Я к панели не подходил. Я мимо неё нервно прошёл!',2,'Вы оба можете хотя бы один раз пройти мимо проблемы?'],
+ [2,'Я бы с радостью. Но проблема почему-то идёт за вами.',0,'Она за мной?! Андрей, прикрой!'],
+ [0,'Андрей, скажи, что этот звук нормальный!',1,'Для нашего цеха? Уже почти музыкальный.'],
+ [1,'Коля, помогай нам! Тут всё мигает!',0,'Я помогаю! Я морально поддерживаю издалека!'],
+ [2,'Прекрасно. Один работает, второй морально присутствует.',1,'А третий комментирует. Команда мечты.'],
+ [0,'Я нашёл инструкцию!',2,'Коля, это меню столовой.',0,'Зато там написано, что сегодня суп!'],
+ [1,'Кто оставил ключ на насосе?',0,'Я не знаю. Но если что, ключ очень красиво лежит.',2,'Не трогай. Пусть хоть что-то здесь лежит правильно.']
+];
+let pendingAmbientReply=null,lastAmbientLine='';
 let nextAmbientLineAt=0,ambientCaptionUntil=0;
 function showAmbientLine(entry,line){
  const c=entry.speaker,ctx=c.bubbleCtx,canvas=ctx.canvas;
@@ -230,13 +241,18 @@ function showAmbientLine(entry,line){
  audio.speak(entry.name,line);
 }
 function updateAmbientDialogue(){
- if(paused||multiplayer.isOnlineMode()){for(const entry of ambientLines){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}ambientCaption.style.display='none';ambientCaptionUntil=0;audio.stopSpeech();return}
+ if(paused||multiplayer.isOnlineMode()){for(const entry of ambientLines){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}ambientCaption.style.display='none';ambientCaptionUntil=0;pendingAmbientReply=null;audio.stopSpeech();return}
  const now=performance.now();
  for(const entry of ambientLines)if(entry.speaker.speechUntil&&now>entry.speaker.speechUntil){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}
  if(ambientCaptionUntil&&now>ambientCaptionUntil){ambientCaption.style.display='none';ambientCaptionUntil=0}
  if(!workshopActive)return;
  if(!nextAmbientLineAt)nextAmbientLineAt=now+9000+Math.random()*7000;
- if(now>=nextAmbientLineAt){const entry=ambientLines[Math.floor(Math.random()*ambientLines.length)];const line=entry.lines[Math.floor(Math.random()*entry.lines.length)];showAmbientLine(entry,line);nextAmbientLineAt=now+18000+Math.random()*17000}
+ if(pendingAmbientReply&&now>=pendingAmbientReply.at){const reply=pendingAmbientReply;pendingAmbientReply=null;showAmbientLine(ambientLines[reply.speaker],reply.line);nextAmbientLineAt=now+22000+Math.random()*15000;return}
+ if(now>=nextAmbientLineAt){
+  if(Math.random()<.58){const exchange=banter[Math.floor(Math.random()*banter.length)];showAmbientLine(ambientLines[exchange[0]],exchange[1]);pendingAmbientReply={speaker:exchange[2],line:exchange[3],at:now+7600+Math.random()*1200}}
+  else{let entry=ambientLines[Math.floor(Math.random()*ambientLines.length)];let line=entry.lines[Math.floor(Math.random()*entry.lines.length)];for(let tries=0;line===lastAmbientLine&&tries<5;tries++)line=entry.lines[Math.floor(Math.random()*entry.lines.length)];lastAmbientLine=line;showAmbientLine(entry,line)}
+  nextAmbientLineAt=now+21000+Math.random()*18000
+ }
 }
 const mainMenu=document.querySelector('#main-menu');
 const theoryScreen=document.querySelector('#theory-screen');
