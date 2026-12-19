@@ -1,7 +1,7 @@
 export function initFriendSystem({ getProfile, multiplayer }) {
   const style = document.createElement('style');
   style.textContent = `
-    #friends-open{display:none;position:fixed;z-index:75;left:18px;top:76px;padding:11px 15px;border:1px solid #c99a55;background:#101a20eF;color:#f0eee7;font:700 12px Arial;letter-spacing:.6px;cursor:pointer;box-shadow:0 8px 28px #0008}
+    #menu-online-count{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;margin-top:12px;padding:9px 12px;border:1px solid #83c69a44;background:#101b22c9;color:#b9c9c4;font:600 10px 'IBM Plex Mono',monospace;letter-spacing:1px}\n    #menu-online-count .online-count-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#83c69a;box-shadow:0 0 9px #83c69a88}\n    #menu-online-count #menu-online-number{color:#e8c28c;font-size:13px;font-weight:700}\n    #friends-open{display:none;position:fixed;z-index:75;left:18px;top:76px;padding:11px 15px;border:1px solid #c99a55;background:#101a20eF;color:#f0eee7;font:700 12px Arial;letter-spacing:.6px;cursor:pointer;box-shadow:0 8px 28px #0008}
     #friends-open span{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:7px;border-radius:20px;background:#d6a35f;color:#172128}
     #friends-overlay{display:none;position:fixed;z-index:9900;inset:0;place-items:center;padding:18px;background:#050b10c9;font-family:Arial,sans-serif;color:#eef3f4}
     #friends-card{width:min(520px,100%);max-height:86vh;overflow:auto;box-sizing:border-box;padding:22px;background:linear-gradient(145deg,#17272f,#101a20);border:1px solid #c99a55;box-shadow:0 20px 70px #000b}
@@ -35,7 +35,7 @@ export function initFriendSystem({ getProfile, multiplayer }) {
   document.body.appendChild(toastRoot);
 
   const $ = id => document.getElementById(id);
-  let active = false, presenceTimer = null, pollTimer = null, refreshing = false;
+  let active = false, presenceTimer = null, pollTimer = null, countTimer = null, refreshing = false;
   const seenIncoming = new Set();
   const outgoing = new Map();
 
@@ -140,17 +140,24 @@ export function initFriendSystem({ getProfile, multiplayer }) {
     if (!getProfile()) return;
     try { await api('/presence', { method: 'POST', body: '{}' }); } catch {}
   }
+  async function refreshOnlineCount() {
+    const node = $('menu-online-number'); if (!node || !getProfile()) return;
+    try { const data = await api('/online-count'); node.textContent = String(Math.max(0, Number(data.count) || 0)); }
+    catch { node.textContent = '—'; }
+  }
   function start() {
     if (!getProfile() || active) return;
-    active = true; heartbeat(); refresh();
+    active = true; heartbeat(); refresh(); refreshOnlineCount();
     presenceTimer = setInterval(heartbeat, 15000);
     pollTimer = setInterval(refresh, 4000);
+    countTimer = setInterval(refreshOnlineCount, 10000);
   }
   function stop() {
     active = false;
     if (presenceTimer) clearInterval(presenceTimer);
     if (pollTimer) clearInterval(pollTimer);
-    presenceTimer = pollTimer = null;
+    if (countTimer) clearInterval(countTimer);
+    presenceTimer = pollTimer = countTimer = null;
     close(); setVisible(false); toastRoot.replaceChildren();
   }
   openButton.addEventListener('click', () => { overlay.style.display = 'grid'; refresh(); });
