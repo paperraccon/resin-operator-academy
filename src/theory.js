@@ -253,7 +253,7 @@ const lessons = [
   }
 ];
 
-const completed = new Set(JSON.parse(localStorage.getItem('roa-theory-completed') || '[]'));
+const completed = new Set();
 let active = 0;
 const root = document.querySelector('#theory-content');
 const nav = document.querySelector('#theory-nav');
@@ -290,8 +290,10 @@ function render() {
   answer.addEventListener('click', () => { response.hidden = !response.hidden; answer.textContent = response.hidden ? 'Показать ответ' : 'Скрыть ответ'; });
   quiz.append(q, question, answer, response); root.append(quiz);
   const done = document.createElement('button'); done.className = 'theory-done'; done.textContent = completed.has(active) ? 'ТЕМА ИЗУЧЕНА ✓' : 'ОТМЕТИТЬ КАК ИЗУЧЕННУЮ';
-  done.addEventListener('click', () => { completed.add(active); localStorage.setItem('roa-theory-completed', JSON.stringify([...completed])); render(); });
+  done.addEventListener('click', () => { completed.add(active); render(); window.dispatchEvent(new Event('roa-progress-change')); });
   root.append(done);
   progress.textContent = completed.size + ' из ' + lessons.length + ' тем изучено';
 }
+export function setCompletedLessons(items = []) { completed.clear(); for (const item of items) if (Number.isInteger(item) && item >= 0 && item < lessons.length) completed.add(item); render(); }
+export function getCompletedLessons() { return [...completed]; }
 export function initTheory() { render(); }
