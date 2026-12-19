@@ -8,6 +8,9 @@ const https = require('https');
 const WebSocket = require('ws');
 const { WebSocketServer } = require('ws');
 
+// Keep the per-launch localhost hostname pinned to the loopback interface.
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP *.localhost 127.0.0.1');
+
 const REMOTE_HOST = 'resin-operator-academy-web-production.up.railway.app';
 const REMOTE_ORIGIN = 'https://' + REMOTE_HOST;
 const DIST_ROOT = path.resolve(__dirname, '..', 'dist');
