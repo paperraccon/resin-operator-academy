@@ -218,6 +218,46 @@ export function createPlant(scene, THREE, M, helpers) {
     box(scene,'dock safety bollard',[.18,1.1,.18],[x-2.0,.55,18.0],yellow);
     box(scene,'dock safety bollard',[.18,1.1,.18],[x+2.0,.55,18.0],yellow);
   }
+  // Road tanker raw-material receiving and unloading station.
+  // Visual training layout only; no real chemical transfer parameters are represented.
+  canopy(27,24,24,16,8.2);
+  sign('ПРИЁМ СЫРЬЯ / СЛИВ АВТОЦИСТЕРН',27,15.2,6.8);
+  slab(27,24,25,17);
+  for(const x of [20.5,33.5]){
+    // Two marked tanker lanes with a parked road tanker in each bay.
+    box(scene,'tanker bay lane',[7.2,.025,12],[x,.205,24],yellow,false);
+    box(scene,'tanker chassis',[2.5,.48,9.5],[x,.72,24],dark);
+    cyl(scene,'chemical road tanker',1.12,1.12,7.8,[x,2.0,24],steel,28,[Math.PI/2,0,0]);
+    for(const z of [20.8,24.2,27.2])for(const dx of [-1.25,1.25]){
+      cyl(scene,'tanker wheel',.48,.48,.28,[x+dx,.52,z],dark,16,[0,0,Math.PI/2]);
+    }
+    box(scene,'tanker tractor cab',[2.8,2.5,2.5],[x,1.65,30.2],blue);
+    box(scene,'tanker cab window',[1.7,1.0,.06],[x,2.0,28.92],glass,false);
+    // Hose station, pipe support and transfer connection.
+    box(scene,'unloading hose cabinet',[.9,1.6,.65],[x-3.1,.9,18.3],green);
+    box(scene,'hose cabinet door',[.68,1.15,.05],[x-3.1,1.0,17.96],dark);
+    box(scene,'hose gantry column',[.22,6.2,.22],[x+3.1,3.1,20],dark);
+    box(scene,'hose gantry arm',[6.2,.22,.22],[x,6.1,20],steel);
+    pipe(scene,[[x+2.9,5.9,20],[x+2.9,4.2,20],[x+1.6,3.6,22],[x,3.2,24]],.075,blue);
+    pump(x+3.2,29.4,'P-UNLOAD-'+(x<27?'01':'02'));
+    // Wheel stops and safety bollards around each unloading position.
+    for(const dx of [-4.2,4.2]){
+      box(scene,'tanker wheel stop',[.25,.25,2.4],[x+dx,.25,24],yellow);
+      box(scene,'unloading safety bollard',[.2,1.15,.2],[x+dx,.58,18.1],yellow);
+    }
+  }
+  // Shared transfer header routed toward the storage tank farm.
+  pipe(scene,[[24,5.8,20],[24,5.8,31],[27,5.8,34],[27,5.8,38]],.13,blue);
+  pipe(scene,[[30,5.3,20],[30,5.3,31],[27,5.3,34],[27,5.3,38]],.1,orange);
+  // Spill-containment curb, grounding point and emergency wash station.
+  for(const x of [14.8,39.2])box(scene,'spill containment curb',[.22,.55,16],[x,.28,24],yellow);
+  for(const z of [16,32])box(scene,'spill containment curb',[24,.55,.22],[27,.28,z],yellow);
+  box(scene,'tanker grounding station',[.55,1.3,.55],[15.8,.65,18],green);
+  box(scene,'emergency shower post',[.16,2.5,.16],[38,1.25,30],yellow);
+  cyl(scene,'emergency shower head',.32,.32,.12,[38,2.55,30],yellow,16);
+  box(scene,'eyewash basin',[.85,.25,.5],[36.9,1.0,30],green);
+  sign('АВАРИЙНЫЙ ДУШ / ПРОМЫВКА ГЛАЗ',36,32.2,3.6);
+
   // Fire-water reserve and fire-pump house, separated from process storage.
   canopy(69,25,20,18,7.5);
   sign('ПОЖАРНОЕ ХОЗЯЙСТВО',69,16,6.6);
