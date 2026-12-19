@@ -51,8 +51,8 @@ export function initAuthGate({ onAuthenticated = () => {} } = {}) {
     $('auth-switch').textContent = mode === 'register' ? 'УЖЕ ЕСТЬ ПРОФИЛЬ? ВОЙТИ' : 'НЕТ ПРОФИЛЯ? ЗАРЕГИСТРИРОВАТЬСЯ';
     message('');
   }
-  function authenticated(data) {
-    profile = data; onAuthenticated(profile);
+  async function authenticated(data) {
+    profile = data; await onAuthenticated(profile);
     $('profile-full-name').textContent = data.fullName;
     chip.style.display = 'flex'; gate.style.display = 'none';
     document.querySelector('#app').style.visibility = 'visible';
@@ -71,7 +71,7 @@ export function initAuthGate({ onAuthenticated = () => {} } = {}) {
       const firstName = (mode === 'register' ? $('auth-first').value : $('auth-login-first').value).trim();
       const lastName = (mode === 'register' ? $('auth-last').value : $('auth-login-last').value).trim();
       const data = await request(mode === 'register' ? '/register' : '/login', { firstName, lastName, password: $('auth-password').value });
-      authenticated(data.profile);
+      await authenticated(data.profile);
     } catch (error) { message(error.message); }
     finally { busy = false; $('auth-submit').disabled = false; }
   });
@@ -81,8 +81,8 @@ export function initAuthGate({ onAuthenticated = () => {} } = {}) {
     document.querySelector('#app').style.visibility = 'hidden';
     $('auth-login-first').value = ''; $('auth-login-last').value = ''; setMode('login');
   });
-  request('/me').then(data => {
-    if (data.profile) authenticated(data.profile);
+  request('/me').then(async data => {
+    if (data.profile) await authenticated(data.profile);
     else { document.querySelector('#app').style.visibility = 'hidden'; gate.style.display = 'grid'; }
   }).catch(() => {
     document.querySelector('#app').style.visibility = 'hidden'; gate.style.display = 'grid';
