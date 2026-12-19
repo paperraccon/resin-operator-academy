@@ -146,7 +146,7 @@ function getLocalHostName() {
   const hostFile = path.join(app.getPath('userData'), 'desktop-hostname.txt');
   try {
     const saved = fs.readFileSync(hostFile, 'utf8').trim();
-    if (/^roa-[a-f0-9]{32}\\.localhost$/.test(saved)) return saved;
+    if (/^roa-[a-f0-9]{32}\.localhost$/.test(saved)) return saved;
   } catch {
     // A new per-install hostname will be created below.
   }
