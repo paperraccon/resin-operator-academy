@@ -19,8 +19,14 @@ export function createPlant(scene, THREE, M, helpers) {
     ctx.fillStyle='#f0eee7'; ctx.font='bold 43px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText(text,384,73,720);
     const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace;
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.05),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
-    mesh.position.set(x,y,z); scene.add(mesh); return mesh;
+    // Two correctly oriented faces prevent text from appearing mirrored when approached from behind.
+    const material=new THREE.MeshBasicMaterial({map:texture});
+    const group=new THREE.Group(); group.position.set(x,y,z); scene.add(group);
+    const front=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.05),material);
+    front.position.z=.012; group.add(front);
+    const back=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.05),material);
+    back.position.z=-.012; back.rotation.y=Math.PI; group.add(back);
+    return group;
   };
   const tank = (x,z,r,h,id,mat=M.paint) => {
     const g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
