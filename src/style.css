@@ -44,3 +44,12 @@ button.menu-card{cursor:pointer}.menu-card.active{border-color:#d5a45e;backgroun
 #touch-interact{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(44px,env(safe-area-inset-bottom));pointer-events:auto;touch-action:manipulation;border:1px solid #f0c27d;background:#17252be8;color:#f0c27d;padding:15px 18px;font:700 10px 'IBM Plex Mono';letter-spacing:1px;border-radius:3px}
 #touch-interact:active{background:#d6a35f;color:#172128}
 @media(max-width:700px){.topbar{padding-top:env(safe-area-inset-top)}#panel{right:4vw;top:50%;width:92vw;max-height:76vh;overflow:auto;padding:22px 20px}.welcome{max-height:80vh;overflow:auto}.controls{font-size:8px}#hint{display:none}.corner{bottom:max(12px,env(safe-area-inset-bottom))}.corner.left{bottom:165px}.corner.right{bottom:165px}}
+
+/* Pause menu, profile placement and jump control */
+#back-menu{display:none!important}
+#menu-profile:empty{display:none}
+#menu-profile #profile-chip{display:flex}
+#touch-jump{position:absolute;right:max(22px,env(safe-area-inset-right));bottom:max(112px,calc(env(safe-area-inset-bottom) + 112px));pointer-events:auto;touch-action:manipulation;border:1px solid #d5a45e;background:#17252be8;color:#f0c27d;padding:13px 16px;font:700 9px 'IBM Plex Mono';letter-spacing:1px;border-radius:3px}
+#touch-jump:active{background:#d6a35f;color:#172128}
+@media(min-width:701px){#touch-jump{display:none}}
+@media(max-width:700px){#menu-profile #profile-chip{font-size:10px;flex-wrap:wrap;padding:8px 10px}#menu-profile #profile-chip button{font-size:8px}}
