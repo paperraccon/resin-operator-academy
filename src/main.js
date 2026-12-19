@@ -176,7 +176,7 @@ function showInfo(d){document.querySelector('#item-title').textContent=d.title;d
 let nearbyCrew=null;
 function nearestCrew(){if(multiplayer.isConnected())return null;let best=null,bestDist=3.25;for(const c of companions){const d=Math.hypot(c.group.position.x-player.position.x,c.group.position.z-player.position.z);if(d<bestDist){best=c;bestDist=d}}return best}
 function pick(){if(ibcConsole.isOpen()||crewPanel.style.display==='block'){selected=null;target.style.opacity='0';return}nearbyCrew=nearestCrew();if(nearbyCrew){selected=null;target.textContent='E — поговорить с сотрудником';target.style.opacity='1';if(touchDevice)document.querySelector('#touch-interact').textContent='ПОГОВОРИТЬ';return}if(touchDevice)document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?.userData.inspect.title||'';target.style.opacity=selected?'1':'0'}
-function interact(){if(ibcConsole.isOpen()||crewPanel.style.display==='block')return;nearbyCrew=nearestCrew();if(nearbyCrew){openCrewPanel(nearbyCrew);document.exitPointerLock?.();return}if(selected?.userData.inspect?.action==='ibc-console'){ibcConsole.open();panel.classList.add('hidden');document.exitPointerLock?.();return}if(selected){showInfo(selected.userData.inspect);document.exitPointerLock?.()}}
+function interact(){if(ibcConsole.isOpen()||crewPanel.style.display==='block')return;nearbyCrew=nearestCrew();if(nearbyCrew){openCrewPanel(nearbyCrew);releasePointerLock();return}if(selected?.userData.inspect?.action==='ibc-console'){ibcConsole.open();panel.classList.add('hidden');releasePointerLock();return}if(selected){showInfo(selected.userData.inspect);releasePointerLock()}}
 
 const crewPanel=document.createElement('div');
 crewPanel.id='crew-panel';crewPanel.style.cssText='display:none;position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 28px));max-height:80vh;overflow:auto;background:rgba(13,25,31,.97);border:1px solid #c99a55;border-radius:12px;padding:18px;color:#edf1ef;font:15px Arial;box-shadow:0 12px 45px #0009';
@@ -261,7 +261,7 @@ document.querySelector('#open-theory').addEventListener('click',()=>{mainMenu.st
 const backMenu=document.querySelector('#back-menu');
 document.querySelector('#open-workshop').addEventListener('click',()=>{mainMenu.style.display='none';welcome.style.display='block';backMenu.style.display='inline-block'});
 
-backMenu.addEventListener('click',async()=>{const saved=await saveGameProgress();if(!saved){pauseStatus.textContent='Не удалось сохранить прогресс. Проверь подключение и повтори выход.';pauseOverlay.style.display='grid';paused=true;return}multiplayer.leave();document.exitPointerLock?.();if('speechSynthesis' in window)window.speechSynthesis.cancel();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
+backMenu.addEventListener('click',async()=>{const saved=await saveGameProgress();if(!saved){pauseStatus.textContent='Не удалось сохранить прогресс. Проверь подключение и повтори выход.';pauseOverlay.style.display='grid';paused=true;return}multiplayer.leave();releasePointerLock();if('speechSynthesis' in window)window.speechSynthesis.cancel();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';camera.position.set(0,1.68,13);yaw=0;pitch=0});
 
 const pauseStyle=document.createElement('style');
 pauseStyle.textContent=`
@@ -283,8 +283,9 @@ pauseOverlay.innerHTML='<section id="pause-card"><small class="pause-kicker">RES
 document.body.append(pauseOverlay);
 const pauseStatus=document.querySelector('#pause-status'),resetConfirm=document.querySelector('#reset-confirm'),resetWord=document.querySelector('#reset-word'),resetAccept=document.querySelector('#reset-accept');
 function pauseGame(){
+ if(paused)return;
  paused=true;for(const k of Object.keys(keys))keys[k]=false;moveX=0;moveY=0;
- document.exitPointerLock?.();document.querySelector('#move-stick')?.style.setProperty('transform','translate(0,0)');
+ releasePointerLock();document.querySelector('#move-stick')?.style.setProperty('transform','translate(0,0)');
  pauseOverlay.style.display='grid';resetConfirm.style.display='none';resetWord.value='';resetAccept.disabled=true;pauseStatus.textContent='Нажми ESC или кнопку, чтобы продолжить.';
 }
 function resumeGame(){paused=false;pauseOverlay.style.display='none';resetConfirm.style.display='none';if(workshopActive&&!touchDevice&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block')renderer.domElement.requestPointerLock?.()}
@@ -303,11 +304,24 @@ resetAccept.addEventListener('click',async()=>{
 
 document.querySelector('#enter').addEventListener('click',()=>{welcome.style.display='none';workshopActive=true;nextAmbientLineAt=performance.now()+300000+Math.random()*300000;player.visible=false;if(savedWorld?.player){player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-24,24),0,THREE.MathUtils.clamp(savedWorld.player.z,-16,16));player.rotation.y=Number(savedWorld.player.rotation)||0}else player.position.set(0,0,13);player.rotation.y=yaw;if(!touchDevice)renderer.domElement.requestPointerLock?.();else{document.querySelector('#touch-controls').classList.add('visible');crosshair.style.opacity='1'}});
 document.querySelector('#close').addEventListener('click',()=>{panel.classList.add('hidden')});
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(!touchDevice)crosshair.style.opacity=locked?'1':'0'});
+let intentionalPointerUnlock=false;
+let ignoreEscapeUntilKeyup=false;
+function releasePointerLock(){if(document.pointerLockElement===renderer.domElement){intentionalPointerUnlock=true;document.exitPointerLock?.()}}
+document.addEventListener('pointerlockchange',()=>{
+ const wasLocked=locked;locked=document.pointerLockElement===renderer.domElement;
+ if(!touchDevice)crosshair.style.opacity=locked?'1':'0';
+ if(wasLocked&&!locked){
+  if(intentionalPointerUnlock){intentionalPointerUnlock=false;return}
+  if(!paused&&workshopActive&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){
+   ignoreEscapeUntilKeyup=true;pauseGame();
+  }
+ }
+});
 document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
 document.addEventListener('keydown',e=>{
  if(e.code==='Escape'){
   e.preventDefault();e.stopPropagation();
+  if(ignoreEscapeUntilKeyup)return;
   if(paused){resumeGame();return}
   if(mainMenu.style.display!=='none'&&theoryScreen.style.display==='none'&&welcome.style.display==='none'&&!workshopActive)return;
   pauseGame();return;
@@ -315,7 +329,7 @@ document.addEventListener('keydown',e=>{
  if(paused)return;
  keys[e.code]=true;if(e.code==='KeyE')interact();
 });
-document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Escape')ignoreEscapeUntilKeyup=false});
 renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
 if(touchDevice){
  const stickArea=document.querySelector('#move-pad'),stick=document.querySelector('#move-stick');let stickPointer=null;
