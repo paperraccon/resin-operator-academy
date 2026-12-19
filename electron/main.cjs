@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
+const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
@@ -232,8 +233,9 @@ function startLocalServer() {
     localServer.once('error', reject);
     localServer.listen(0, '127.0.0.1', () => {
       const address = localServer.address();
-      localOrigin = 'http://127.0.0.1:' + address.port;
-      localHost = '127.0.0.1:' + address.port;
+      const localHostName = 'roa-' + crypto.randomBytes(16).toString('hex') + '.localhost';
+      localOrigin = 'http://' + localHostName + ':' + address.port;
+      localHost = localHostName + ':' + address.port;
       resolve();
     });
   });
