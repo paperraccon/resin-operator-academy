@@ -1,6 +1,7 @@
 export function createMultiplayer({ scene, THREE, player, isActive, getProfile, onJoined = () => {} }) {
   const peers = new Map();
   let socket = null, selfId = null, roomCode = null, localStream = null;
+  let friendSession = false, connectResolve = null, connectReject = null;
   let micEnabled = false, lastStateAt = 0, connected = false, onlineMode = false, roomCount = 0;
   const css = [
     '#online-card{cursor:pointer}',
@@ -81,23 +82,27 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile, 
     connected=false;if(socket){socket.onclose=null;socket.close();socket=null}
     for(const id of [...peers.keys()])removePeer(id);selfId=null;roomCode=null;
     if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
-    micEnabled=false;$('online-hud-voice').textContent='МИКРОФОН: ВЫКЛ.';hud.style.display='none';
+    micEnabled=false;friendSession=false;$('online-hud-voice').textContent='МИКРОФОН: ВЫКЛ.';hud.style.display='none';
   }
-  function connect(action,password) {
-    if(socket)closeSocket();status('Подключаемся к серверу…');socket=new WebSocket(wsUrl());
-    socket.onopen=()=>send({type:action,password:password||''});
+  function connect(action,password,extra={}) {
+    if(socket)closeSocket();status('Подключаемся к серверу…');
+    return new Promise((resolve,reject)=>{
+    connectResolve=resolve;connectReject=reject;
+    socket=new WebSocket(wsUrl());
+    socket.onopen=()=>send({type:action,password:password||'',...extra});
     socket.onmessage=async event=>{
       let d;try{d=JSON.parse(event.data)}catch{return}
-      if(d.type==='error'){status(d.message||'Не удалось подключиться.');onlineMode=false;closeSocket();return}
-      if(d.type==='room-created'||d.type==='room-joined'){selfId=d.id;roomCode=d.room;connected=true;roomCount=Number.isFinite(d.count)?d.count:((d.peers||[]).length+1);for(const p of(d.peers||[]))await ensurePeer(p.id,p.name);hud.style.display='flex';$('online-hud-count').textContent='ОНЛАЙН: '+roomCount+' / 6';overlay.style.display='none';onJoined();return}
+      if(d.type==='error'){status(d.message||'Не удалось подключиться.');onlineMode=false;if(connectReject){connectReject(new Error(d.message||'Не удалось подключиться.'));connectResolve=null;connectReject=null}closeSocket();return}
+      if(d.type==='room-created'||d.type==='room-joined'){selfId=d.id;roomCode=d.room;friendSession=d.room!=='CHEMIA01';onlineMode=true;connected=true;roomCount=Number.isFinite(d.count)?d.count:((d.peers||[]).length+1);for(const p of(d.peers||[]))await ensurePeer(p.id,p.name);hud.style.display='flex';$('online-hud-count').textContent='ОНЛАЙН: '+roomCount+' / 6';overlay.style.display='none';onJoined();if(connectResolve){connectResolve({roomId:roomCode});connectResolve=null;connectReject=null}return}
       if(d.type==='room-count'){roomCount=Number.isFinite(d.count)?d.count:0;rosterText();return}
       if(d.type==='peer-joined'){await ensurePeer(d.id,d.name);return}
       if(d.type==='peer-left'){removePeer(d.id);status('Участник вышел. Комната остаётся открытой.');return}
       if(d.type==='state'){const p=peers.get(d.id);if(p&&d.position){p.avatar.position.set(d.position.x,0,d.position.z);p.avatar.rotation.y=Number(d.rotation)||0}return}
       if(d.type==='signal'){try{await handleSignal(d.from,d.signal||{})}catch(e){console.warn('WebRTC signal error',e)}}
     };
-    socket.onerror=()=>status('Не удалось связаться с сервером. Проверь интернет и попробуй снова.');
-    socket.onclose=()=>{if(connected)status('Соединение с сервером потеряно.');onlineMode=false;closeSocket()};
+    socket.onerror=()=>{status('Не удалось связаться с сервером. Проверь интернет и попробуй снова.');if(connectReject){connectReject(new Error('Не удалось связаться с сервером.'));connectResolve=null;connectReject=null}};
+    socket.onclose=()=>{if(connected)status('Соединение с сервером потеряно.');if(connectReject){connectReject(new Error('Соединение закрыто.'));connectResolve=null;connectReject=null}onlineMode=false;closeSocket()};
+    });
   }
   async function toggleMic() {
     if(!connected)return;
@@ -106,7 +111,16 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile, 
     localStream.getAudioTracks().forEach(t=>{t.enabled=micEnabled});$('online-hud-voice').textContent=micEnabled?'МИКРОФОН: ВКЛ.':'МИКРОФОН: ВЫКЛ.';
   }
   function open(){overlay.style.display='grid';$('online-password').value='';status('Введи пароль, чтобы войти в закрытый цех.');setTimeout(()=>$('online-password').focus(),0)}
-  function joinPrivateRoom(){const password=$('online-password').value;if(!password){status('Введи пароль комнаты.');$('online-password').focus();return}onlineMode=true;connect('join-global',password)}
+  function joinPrivateRoom(){const password=$('online-password').value;if(!password){status('Введи пароль комнаты.');$('online-password').focus();return}onlineMode=true;connect('join-global',password).catch(()=>{})}
+  async function inviteFriend(guestId){
+    if(connected&&!friendSession)throw new Error('Сначала выйди из общего онлайн-цеха.');
+    if(!connected){onlineMode=true;await connect('create-friend-room')}
+    const response=await fetch('/api/invitations',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({guestId,roomId:roomCode})});
+    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Не удалось отправить приглашение.');return data;
+  }
+  async function joinInvite(invitationId){
+    if(connected)leave();onlineMode=true;return connect('join-friend-room',null,{invitationId});
+  }
   $('online-join-global').addEventListener('click',joinPrivateRoom);
   $('online-password').addEventListener('keydown',e=>{if(e.key==='Enter')joinPrivateRoom()});
   $('online-close').addEventListener('click',()=>{overlay.style.display='none'});
@@ -115,5 +129,5 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile, 
   const card=document.createElement('button');card.className='menu-card active';card.id='online-card';card.innerHTML='<span class="card-number">06 / СОВМЕСТНО</span><b>Онлайн-режим</b><small>Общий постоянный цех, до 6 игроков и голосовая связь</small><span class="card-action">ВОЙТИ В ОБЩИЙ ОНЛАЙН ↗</span>';card.addEventListener('click',open);
   const grid=document.querySelector('.menu-grid');if(grid)grid.appendChild(card);
   function update(){for(const p of peers.values())p.avatar.visible=!!isActive();if(!connected||!isActive())return;const now=performance.now();if(now-lastStateAt<100)return;lastStateAt=now;send({type:'state',position:{x:Number(player.position.x.toFixed(2)),z:Number(player.position.z.toFixed(2))},rotation:Number(player.rotation.y.toFixed(3))})}
-  return {open,update,leave(){onlineMode=false;if(connected)send({type:'leave'});closeSocket()},isConnected:()=>connected,isOnlineMode:()=>onlineMode};
+  return {open,update,inviteFriend,joinInvite,leave(){onlineMode=false;if(connected)send({type:'leave'});closeSocket()},isConnected:()=>connected,isFriendSession:()=>friendSession,isOnlineMode:()=>onlineMode};
 }
