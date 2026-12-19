@@ -15,6 +15,7 @@ if (!existsSync(dataDir)) {
 const dbPath = path.join(dataDir, 'academy.sqlite');
 const db = new DatabaseSync(dbPath);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
 db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at); CREATE TABLE IF NOT EXISTS user_progress (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, progress_json TEXT NOT NULL, updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS friend_invites (id TEXT PRIMARY KEY, host_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, guest_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, room_id TEXT NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS friend_invites_guest ON friend_invites(guest_id,status,expires_at); CREATE INDEX IF NOT EXISTS friend_invites_host ON friend_invites(host_id,status,expires_at);');
 
 const COOKIE = 'roa_session', SESSION_DAYS = 30;
@@ -39,15 +40,16 @@ function validName(value) { return value.length >= 1 && value.length <= 40 && /^
 function loginKey(first,last) { return (first + ' ' + last).normalize('NFC').toLocaleLowerCase('ru-RU'); }
 function publicProfile(user) { return {id:user.id,firstName:user.first_name,lastName:user.last_name,fullName:user.first_name+' '+user.last_name}; }
 function hashToken(token) { return createHash('sha256').update(token).digest('hex'); }
-function readCookie(header) { const pair=String(header||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='));return pair?decodeURIComponent(pair.slice(COOKIE.length+1)):''; }
+function readCookie(header) { const pair=String(header||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='));if(!pair)return '';try{return decodeURIComponent(pair.slice(COOKIE.length+1))}catch{return ''} }
 function getProfile(req) { const token=readCookie(req.headers.cookie);if(!token)return null;const row=sessionUser.get(hashToken(token),Date.now());return row?publicProfile(row):null; }
 function setSession(res,userId) { const token=randomBytes(32).toString('hex'),now=Date.now();sessionInsert.run(hashToken(token),userId,now+SESSION_DAYS*86400000,now);res.setHeader('Set-Cookie',COOKIE+'='+token+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age='+(SESSION_DAYS*86400)); }
 function clearSession(req,res) { const token=readCookie(req.headers.cookie);if(token)sessionDelete.run(hashToken(token));res.setHeader('Set-Cookie',COOKIE+'=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0'); }
 function json(res,status,value) { res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value)); }
 function readBody(req) { return new Promise((resolve,reject)=>{let raw='';req.on('data',chunk=>{raw+=chunk;if(raw.length>16384){reject(new Error('Слишком большой запрос.'));req.destroy()}});req.on('end',()=>{try{resolve(JSON.parse(raw||'{}'))}catch{reject(new Error('Некорректный запрос.'))}});req.on('error',reject)}); }
 function sameOrigin(req) { const origin=req.headers.origin;if(!origin)return true;try{return new URL(origin).host===req.headers.host}catch{return false} }
-function loginAllowed(ip,key) { const e=failedLogins.get(ip+':'+key);if(!e||Date.now()-e.start>900000){failedLogins.set(ip+':'+key,{start:Date.now(),count:0});return true}return e.count<8; }
-function recordFailure(ip,key) { const id=ip+':'+key,e=failedLogins.get(id)||{start:Date.now(),count:0};e.count++;failedLogins.set(id,e); }
+function pruneFailedLogins(now=Date.now()) { for(const [id,e] of failedLogins)if(now-e.start>900000)failedLogins.delete(id);while(failedLogins.size>=10000)failedLogins.delete(failedLogins.keys().next().value); }
+function loginAllowed(ip,key) { const now=Date.now(),id=ip+':'+key,e=failedLogins.get(id);if(!e||now-e.start>900000){pruneFailedLogins(now);failedLogins.set(id,{start:now,count:0});return true}return e.count<8; }
+function recordFailure(ip,key) { const id=ip+':'+key,e=failedLogins.get(id)||{start:Date.now(),count:0};if(!failedLogins.has(id))pruneFailedLogins();e.count++;failedLogins.set(id,e); }
 async function handleApi(req,res,url) {
   const profile=getProfile(req);
   if(url.pathname.startsWith('/api/')&&!['/api/me','/api/register','/api/login','/api/logout'].includes(url.pathname)&&!profile)return json(res,401,{error:'Сначала войди в профиль.'});
