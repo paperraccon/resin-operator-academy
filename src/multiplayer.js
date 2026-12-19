@@ -1,9 +1,14 @@
-export function createMultiplayer({ scene, THREE, player, isActive, getProfile }) {
+export function createMultiplayer({ scene, THREE, player, isActive, getProfile, onJoined = () => {} }) {
   const peers = new Map();
   let socket = null, selfId = null, roomCode = null, localStream = null;
   let micEnabled = false, lastStateAt = 0, connected = false, onlineMode = false, roomCount = 0;
   const css = [
     '#online-card{cursor:pointer}',
+    '#online-password{width:100%;box-sizing:border-box;padding:13px;background:#0d171c;border:1px solid #718087;color:#fff;font-size:16px;margin:12px 0}',
+    '#online-hud{position:fixed;z-index:80;top:76px;right:18px;display:none;align-items:center;gap:8px;padding:9px;background:#101a20ef;border:1px solid #c99a55;color:#f0eee7;font:12px Arial;box-shadow:0 8px 28px #0008}',
+    '#online-hud button{border:1px solid #c99a55;background:#d6a35f;color:#172128;padding:9px 11px;font-weight:700;cursor:pointer}',
+    '#online-hud #online-hud-leave{background:#1b2b32;color:#e8c28c;border-color:#637177}',
+    '@media(max-width:600px){#online-hud{top:auto;bottom:18px;left:12px;right:12px;justify-content:center;flex-wrap:wrap}}',
     '#online-overlay{position:fixed;z-index:60;inset:0;display:none;place-items:center;background:#050b10b8;padding:18px}',
     '#online-box{width:min(480px,100%);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#17272f,#101a20);border:1px solid #c99a55;padding:22px;color:#eef3f4;box-shadow:0 20px 70px #000b;font-family:Arial,sans-serif}',
     '#online-box h2{margin:0 0 7px;font-size:23px}#online-box p{color:#aab8bc;font-size:13px;line-height:1.55}',
@@ -13,15 +18,15 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
     '#online-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
     '#online-status{margin:12px 0;padding:10px;background:#0d171c;border-left:2px solid #d6a35f;color:#d9e2e3;font-size:12px;line-height:1.5;white-space:pre-line}',
     '#online-roster{font-size:12px;color:#c7d2d3;margin:10px 0;line-height:1.8}',
-    '#online-room-code{font:700 22px monospace;letter-spacing:4px;color:#e8bd7d}',
-    '#online-close{float:right}@media(max-width:520px){#online-box{padding:17px}#online-actions{grid-template-columns:1fr}}'
+    '#online-close{float:right}@media(max-width:520px){#online-box{padding:17px}}'
   ].join('');
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   const overlay = document.createElement('div'); overlay.id = 'online-overlay';
-  overlay.innerHTML = '<section id="online-box"><button id="online-close" class="secondary" type="button">ЗАКРЫТЬ</button><small style="color:#d9ae70;letter-spacing:2px">RESIN OPERATOR ACADEMY · ONLINE</small><h2>Общий онлайн</h2><p>Одна постоянная общая комната. Вход доступен всем пользователям с профилем. Комната остаётся доступной, даже когда в ней никого нет.</p><p>Вместимость — до 6 игроков. NPC и разговоры ботов в общем онлайне отключены.</p><div id="online-status">Не подключено. Нажми кнопку, чтобы войти в общий цех.</div><button id="online-join-global" type="button" style="width:100%">ВОЙТИ В ОБЩИЙ ОНЛАЙН</button><div id="online-room" style="display:none"><div id="online-roster"></div><div id="online-actions"><button id="online-voice" type="button">ВКЛЮЧИТЬ МИКРОФОН</button><button id="online-leave" class="secondary" type="button">ПОКИНУТЬ КОМНАТУ</button></div><button id="online-enter" type="button" style="width:100%;margin-top:10px">ПЕРЕЙТИ В ЦЕХ</button></div><p style="font-size:10px;color:#84969b;margin-bottom:0">Голосовой чат работает через разрешение браузера на микрофон.</p></section>';
+  overlay.innerHTML = '<section id="online-box"><button id="online-close" class="secondary" type="button">ЗАКРЫТЬ</button><small style="color:#d9ae70;letter-spacing:2px">RESIN OPERATOR ACADEMY · ONLINE</small><h2>Приватный онлайн-цех</h2><p>Комната закрыта паролем. После успешного входа ты сразу появишься в цеху вместе с другими игроками.</p><label for="online-password" style="display:block;color:#d9ae70;font-size:11px;letter-spacing:1px">ПАРОЛЬ КОМНАТЫ</label><input id="online-password" type="password" autocomplete="off" placeholder="Введи пароль"><div id="online-status" role="status">Ожидается пароль.</div><button id="online-join-global" type="button" style="width:100%">ВОЙТИ В ОНЛАЙН-ЦЕХ</button><p style="font-size:10px;color:#84969b;margin-bottom:0">Микрофон включается уже внутри цеха. Браузер запросит разрешение на доступ.</p></section>';
   document.body.appendChild(overlay);
+  const hud=document.createElement('div');hud.id='online-hud';hud.innerHTML='<strong id="online-hud-count">ОНЛАЙН: 0 / 6</strong><button id="online-hud-voice" type="button">МИКРОФОН: ВЫКЛ.</button><button id="online-hud-leave" type="button">ВЫЙТИ ИЗ ОНЛАЙНА</button>';document.body.appendChild(hud);
   const $ = id => document.getElementById(id);
-  const status = value => { $('online-status').textContent = value; };
+  const status = value => { const node=$('online-status');if(node)node.textContent=value; };
   const cleanName = () => getProfile()?.fullName || 'Оператор';
   const wsUrl = () => {
     if (location.protocol === 'https:') return 'wss://' + location.host + '/multiplayer';
@@ -47,7 +52,7 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
   function rosterText() {
     const lines=[]; if(selfId) lines.push('• Вы — '+cleanName());
     for(const p of peers.values()) lines.push('• '+p.name);
-    $('online-roster').textContent='Онлайн сейчас: '+(roomCount||peers.size+1)+' / 6\n'+lines.join('\n');
+    const countNode=$('online-hud-count');if(countNode)countNode.textContent='ОНЛАЙН: '+roomCount+' / 6';
   }
   function removePeer(id) {
     const p=peers.get(id);if(!p)return;if(p.pc)p.pc.close();
@@ -76,16 +81,16 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
     connected=false;if(socket){socket.onclose=null;socket.close();socket=null}
     for(const id of [...peers.keys()])removePeer(id);selfId=null;roomCode=null;
     if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
-    micEnabled=false;$('online-voice').textContent='ВКЛЮЧИТЬ МИКРОФОН';$('online-room').style.display='none';
+    micEnabled=false;$('online-hud-voice').textContent='МИКРОФОН: ВЫКЛ.';hud.style.display='none';
   }
-  function connect(action,code) {
+  function connect(action,password) {
     if(socket)closeSocket();status('Подключаемся к серверу…');socket=new WebSocket(wsUrl());
-    socket.onopen=()=>send({type:action,room:code||'',name:cleanName()});
+    socket.onopen=()=>send({type:action,password:password||''});
     socket.onmessage=async event=>{
       let d;try{d=JSON.parse(event.data)}catch{return}
-      if(d.type==='error'){status(d.message||'Не удалось подключиться.');closeSocket();return}
-      if(d.type==='room-created'||d.type==='room-joined'){selfId=d.id;roomCode=d.room;connected=true;roomCount=d.count||((d.peers||[]).length+1);status('Ты в общем онлайн-цехе.');for(const p of(d.peers||[]))await ensurePeer(p.id,p.name);showRoom();return}
-      if(d.type==='room-count'){roomCount=d.count||0;rosterText();return}
+      if(d.type==='error'){status(d.message||'Не удалось подключиться.');onlineMode=false;closeSocket();return}
+      if(d.type==='room-created'||d.type==='room-joined'){selfId=d.id;roomCode=d.room;connected=true;roomCount=Number.isFinite(d.count)?d.count:((d.peers||[]).length+1);for(const p of(d.peers||[]))await ensurePeer(p.id,p.name);hud.style.display='flex';$('online-hud-count').textContent='ОНЛАЙН: '+roomCount+' / 6';overlay.style.display='none';onJoined();return}
+      if(d.type==='room-count'){roomCount=Number.isFinite(d.count)?d.count:0;rosterText();return}
       if(d.type==='peer-joined'){await ensurePeer(d.id,d.name);return}
       if(d.type==='peer-left'){removePeer(d.id);status('Участник вышел. Комната остаётся открытой.');return}
       if(d.type==='state'){const p=peers.get(d.id);if(p&&d.position){p.avatar.position.set(d.position.x,0,d.position.z);p.avatar.rotation.y=Number(d.rotation)||0}return}
@@ -98,14 +103,15 @@ export function createMultiplayer({ scene, THREE, player, isActive, getProfile }
     if(!connected)return;
     if(!localStream){try{localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});for(const p of peers.values())if(p.sender)await p.sender.replaceTrack(localStream.getAudioTracks()[0]);micEnabled=true;status('Микрофон включён. Проверь, что браузер разрешил доступ к нему.')}catch(e){status('Не удалось включить микрофон. Разреши доступ к микрофону в браузере и повтори.');return}}
     else micEnabled=!micEnabled;
-    localStream.getAudioTracks().forEach(t=>{t.enabled=micEnabled});$('online-voice').textContent=micEnabled?'ВЫКЛЮЧИТЬ МИКРОФОН':'ВКЛЮЧИТЬ МИКРОФОН';
+    localStream.getAudioTracks().forEach(t=>{t.enabled=micEnabled});$('online-hud-voice').textContent=micEnabled?'МИКРОФОН: ВКЛ.':'МИКРОФОН: ВЫКЛ.';
   }
-  function open(){overlay.style.display='grid'}
-  $('online-join-global').addEventListener('click',()=>{onlineMode=true;connect('join-global')});
+  function open(){overlay.style.display='grid';$('online-password').value='';status('Введи пароль, чтобы войти в закрытый цех.');setTimeout(()=>$('online-password').focus(),0)}
+  function joinPrivateRoom(){const password=$('online-password').value;if(!password){status('Введи пароль комнаты.');$('online-password').focus();return}onlineMode=true;connect('join-global',password)}
+  $('online-join-global').addEventListener('click',joinPrivateRoom);
+  $('online-password').addEventListener('keydown',e=>{if(e.key==='Enter')joinPrivateRoom()});
   $('online-close').addEventListener('click',()=>{overlay.style.display='none'});
-  $('online-voice').addEventListener('click',toggleMic);
-  $('online-leave').addEventListener('click',()=>{onlineMode=false;send({type:'leave'});closeSocket();status('Ты покинул общий онлайн.')});
-  $('online-enter').addEventListener('click',()=>{overlay.style.display='none';const a=document.querySelector('#open-workshop'),b=document.querySelector('#enter');if(a&&a.offsetParent)a.click();if(b&&b.offsetParent)b.click()});
+  $('online-hud-voice').addEventListener('click',toggleMic);
+  $('online-hud-leave').addEventListener('click',()=>{onlineMode=false;send({type:'leave'});closeSocket();status('Ты покинул онлайн-цех.')});
   const card=document.createElement('button');card.className='menu-card active';card.id='online-card';card.innerHTML='<span class="card-number">06 / СОВМЕСТНО</span><b>Онлайн-режим</b><small>Общий постоянный цех, до 6 игроков и голосовая связь</small><span class="card-action">ВОЙТИ В ОБЩИЙ ОНЛАЙН ↗</span>';card.addEventListener('click',open);
   const grid=document.querySelector('.menu-grid');if(grid)grid.appendChild(card);
   function update(){for(const p of peers.values())p.avatar.visible=!!isActive();if(!connected||!isActive())return;const now=performance.now();if(now-lastStateAt<100)return;lastStateAt=now;send({type:'state',position:{x:Number(player.position.x.toFixed(2)),z:Number(player.position.z.toFixed(2))},rotation:Number(player.rotation.y.toFixed(3))})}
