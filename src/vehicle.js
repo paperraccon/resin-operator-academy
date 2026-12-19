@@ -82,7 +82,7 @@ export function createVehicle(THREE, scene) {
     toggleCamera() { this.cameraMode = this.cameraMode === 'third' ? 'first' : 'third'; return this.cameraMode; },
     update(dt, throttle, steer) {
       const gas = THREE.MathUtils.clamp(throttle, -1, 1);
-      steeringValue = THREE.MathUtils.damp(steeringValue, THREE.MathUtils.clamp(steer, -1, 1), 8, dt);
+      steeringValue += (THREE.MathUtils.clamp(steer, -1, 1) - steeringValue) * (1 - Math.exp(-8 * dt));
       speed += gas * 10.5 * dt;
       if (Math.abs(gas) < 0.01) speed *= Math.exp(-1.25 * dt);
       speed = THREE.MathUtils.clamp(speed, -8, 28);
