@@ -21,8 +21,8 @@ initAuthGate({ onAuthenticated: async profile => { await loadGameProgress(); cur
 const app=document.querySelector('#app');
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9aa8aa);
-scene.fog=new THREE.Fog(0x9aa8aa,65,220);
-const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,280);
+scene.fog=new THREE.Fog(0x9aa8aa,1200,42000);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,50000);
 camera.position.set(0,1.68,13);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);
@@ -195,7 +195,7 @@ function updateCompanions(dt){
  }
 }
 const touchDevice=window.matchMedia('(pointer: coarse)').matches;
-let workshopActive=false,paused=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0,savedWorld=null,jumpVelocity=0,grounded=true;
+let workshopActive=false,paused=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0,savedWorld=null,jumpVelocity=0,grounded=true,flightMode=false;
 const multiplayer=createMultiplayer({scene,THREE,player,isActive:()=>workshopActive,getProfile:()=>currentProfile,onJoined:()=>startWorkshop()});
 friendSystem=initFriendSystem({getProfile:()=>currentProfile,multiplayer});
 if(currentProfile)friendSystem.start();
@@ -375,6 +375,7 @@ function updateAmbientDialogue(){
  }
 }
 const mainMenu=document.querySelector('#main-menu');
+function setFlightMode(enabled){flightMode=!!enabled;if(flightMode){grounded=false;jumpVelocity=0;player.position.y=Math.max(player.position.y,5)}else{player.position.y=0;grounded=true;jumpVelocity=0}const button=document.querySelector('#touch-flight');if(button)button.textContent='РЕЖИМ ПОЛЁТА: '+(flightMode?'ВКЛ':'ВЫКЛ');const up=document.querySelector('#touch-jump');if(up)up.textContent=flightMode?'ВВЕРХ':'ПРЫЖОК';const down=document.querySelector('#touch-descend');if(down)down.style.display=flightMode?'block':'none';}
 const theoryScreen=document.querySelector('#theory-screen');
 const assessment=createAssessment({getTheoryCount:()=>getCompletedLessons().length,getIbcScore:()=>ibcConsole.getBestScore()});
 const progressKey=()=>currentProfile?'roa-world-v1:'+currentProfile.id:null;
@@ -385,7 +386,7 @@ async function loadGameProgress(){
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось загрузить сохранение.');
   savedWorld=result.progress||null;
   if(savedWorld?.player&&Number.isFinite(savedWorld.player.x)&&Number.isFinite(savedWorld.player.z)){
-   player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-78,78),0,THREE.MathUtils.clamp(savedWorld.player.z,-60,60));
+   player.position.set(THREE.MathUtils.clamp(savedWorld.player.x,-14000,24500),0,THREE.MathUtils.clamp(savedWorld.player.z,-14500,25000));
    player.rotation.y=Number(savedWorld.player.rotation)||0;
    yaw=Number(savedWorld.camera?.yaw)||0;pitch=THREE.MathUtils.clamp(Number(savedWorld.camera?.pitch)||0,-1.2,1.2);
   }else{player.position.set(0,0,13);yaw=0;pitch=0}
@@ -444,7 +445,7 @@ function startWorkshop(){if(workshopActive)return;audio.stopHum();audio.startHum
 document.querySelector('#open-workshop').addEventListener('click',startWorkshop);
 document.addEventListener('pointerdown',()=>{if(!workshopActive)audio.startHum('menu')},{capture:true});
 
-backMenu.addEventListener('click',async()=>{dropCarriedItem();const saved=await saveGameProgress();if(!saved){pauseStatus.textContent='Не удалось сохранить прогресс. Проверь подключение и повтори выход.';pauseOverlay.style.display='grid';paused=true;return}multiplayer.leave();friendSystem?.setVisible(false);releasePointerLock();audio.stopSpeech();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';audio.stopHum();audio.startHum('menu');camera.position.set(0,1.68,13);yaw=0;pitch=0});
+backMenu.addEventListener('click',async()=>{dropCarriedItem();const saved=await saveGameProgress();if(!saved){pauseStatus.textContent='Не удалось сохранить прогресс. Проверь подключение и повтори выход.';pauseOverlay.style.display='grid';paused=true;return}multiplayer.leave();friendSystem?.setVisible(false);releasePointerLock();audio.stopSpeech();ambientCaption.style.display='none';for(const entry of ambientLines)entry.speaker.bubble.visible=false;nextAmbientLineAt=0;ibcConsole.close();crewPanel.style.display='none';activeCrew=null;workshopActive=false;player.visible=false;document.querySelector('#touch-controls').classList.remove('visible');setFlightMode(false);document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';moveX=0;moveY=0;panel.classList.add('hidden');welcome.style.display='none';theoryScreen.style.display='none';mainMenu.style.display='flex';backMenu.style.display='none';audio.stopHum();audio.startHum('menu');camera.position.set(0,1.68,13);yaw=0;pitch=0});
 
 const pauseStyle=document.createElement('style');
 pauseStyle.textContent=`
@@ -540,9 +541,12 @@ document.addEventListener('keydown',e=>{
  if(paused)return;
  if(e.code==='KeyE'&&!panel.classList.contains('hidden')){closeInfo(true);return}
  if(e.code==='KeyE'&&crewPanel.style.display==='block'){closeCrewPanel(true);return}
- if(e.code==='Space'){e.preventDefault();if(workshopActive&&grounded&&!paused&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){jumpVelocity=6.4;grounded=false}}if(e.code==='KeyG'&&carriedItem){dropCarriedItem();return}keys[e.code]=true;if(e.code==='KeyE')interact();
+ if(e.code==='KeyF'&&workshopActive){setFlightMode(!flightMode);return}if(e.code==='Space'){e.preventDefault();if(flightMode){keys.Space=true;return}if(workshopActive&&grounded&&!paused&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){jumpVelocity=6.4;grounded=false}}if(e.code==='KeyG'&&carriedItem){dropCarriedItem();return}keys[e.code]=true;if(e.code==='KeyE')interact();
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Escape')ignoreEscapeUntilKeyup=false});
+document.querySelector('#touch-flight').addEventListener('click',()=>setFlightMode(!flightMode));
+document.querySelector('#touch-jump').addEventListener('click',()=>{if(flightMode)player.position.y=Math.min(2500,player.position.y+12);else if(workshopActive&&grounded&&!paused){jumpVelocity=6.4;grounded=false}});
+document.querySelector('#touch-descend').addEventListener('click',()=>{if(flightMode)player.position.y=Math.max(2,player.position.y-12)});
 renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
 if(touchDevice){
  const stickArea=document.querySelector('#move-pad'),stick=document.querySelector('#move-stick');let stickPointer=null;
@@ -557,13 +561,13 @@ if(touchDevice){
  look.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch-dy*.0035,-1.2,1.2)});
  const endLook=e=>{if(e.pointerId===lookPointer)lookPointer=null};look.addEventListener('pointerup',endLook);look.addEventListener('pointercancel',endLook);
  document.querySelector('#touch-interact').addEventListener('click',interact);
-document.querySelector('#touch-jump').addEventListener('click',()=>{if(workshopActive&&grounded&&!paused){jumpVelocity=6.4;grounded=false}});
+
 }
 let qualityLevel=(()=>{try{return localStorage.getItem('roa-graphics-quality')||'medium'}catch{return 'medium'}})();
 function applyGraphicsQuality(level){qualityLevel=['low','medium','high'].includes(level)?level:'medium';const config={low:{ratio:.85,shadows:false,map:512},medium:{ratio:1.25,shadows:true,map:1536},high:{ratio:1.6,shadows:true,map:2048}}[qualityLevel];renderer.shadowMap.enabled=config.shadows;sun.shadow.mapSize.set(config.map,config.map);renderer.setPixelRatio(Math.min(devicePixelRatio,config.ratio));renderer.shadowMap.needsUpdate=true;try{localStorage.setItem('roa-graphics-quality',qualityLevel)}catch{}const selector=document.querySelector('#graphics-quality');if(selector)selector.value=qualityLevel}
 applyGraphicsQuality(qualityLevel);
 const clock=new THREE.Clock();let lastFrameAt=0;
-function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrameAt<20)return;lastFrameAt=now;const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-78,78);player.position.z=THREE.MathUtils.clamp(player.position.z,-60,60);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;if(moving&&now-lastStepAt>(sprint?270:390)){audio.footstep(sprint);lastStepAt=now}playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}if(!grounded||player.position.y>0){jumpVelocity-=18*dt;player.position.y+=jumpVelocity*dt;if(player.position.y<=0){player.position.y=0;jumpVelocity=0;grounded=true}}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}for(const hit of inspectables){const item=hit.userData.inspect;if(item?.kind==='pump'&&item.running)item.rotor.rotation.z+=dt*12}if(performance.now()<handActionUntil){const pulse=Math.sin((handActionUntil-performance.now())/520*Math.PI);firstPersonHands.position.z=-pulse*.22;firstPersonHands.rotation.x=-pulse*.18}else{firstPersonHands.position.z=0;firstPersonHands.rotation.x=0}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrameAt<20)return;lastFrameAt=now;const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=flightMode?(sprint?150:65):(sprint?8:4.8);const forward=flightMode?new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)):new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-14000,24500);player.position.z=THREE.MathUtils.clamp(player.position.z,-14500,25000);if(flightMode){if(keys.Space)player.position.y=Math.min(2500,player.position.y+speed*dt);if(keys.ControlLeft||keys.ControlRight)player.position.y=Math.max(2,player.position.y-speed*dt)}if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;if(moving&&now-lastStepAt>(sprint?270:390)){audio.footstep(sprint);lastStepAt=now}playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}if(!flightMode&&(!grounded||player.position.y>0)){jumpVelocity-=18*dt;player.position.y+=jumpVelocity*dt;if(player.position.y<=0){player.position.y=0;jumpVelocity=0;grounded=true}}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}for(const hit of inspectables){const item=hit.userData.inspect;if(item?.kind==='pump'&&item.running)item.rotor.rotation.z+=dt*12}if(performance.now()<handActionUntil){const pulse=Math.sin((handActionUntil-performance.now())/520*Math.PI);firstPersonHands.position.z=-pulse*.22;firstPersonHands.rotation.x=-pulse*.18}else{firstPersonHands.position.z=0;firstPersonHands.rotation.x=0}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,qualityLevel==='low'?.85:qualityLevel==='high'?1.6:1.25))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
