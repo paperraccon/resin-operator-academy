@@ -110,17 +110,12 @@ async function ensureDistrictCityMap() {
   const boundsTouchDistrict = bounds =>
     bounds.maxLon >= districtBounds.minLon && bounds.minLon <= districtBounds.maxLon &&
     bounds.maxLat >= districtBounds.minLat && bounds.minLat <= districtBounds.maxLat;
-  const lineTouches = line => {
-    if (!Array.isArray(line) || line.length < 2) return false;
-    if (line.some(inside)) return true;
-    return boundsTouchDistrict(boundsOf(line));
-  };
+  const lineTouches = line => Array.isArray(line) && line.length >= 2 && boundsTouchDistrict(boundsOf(line));
   const polygonTouches = polygon => {
     const outer=polygon?.[0];
     if (!Array.isArray(outer) || outer.length<4) return false;
     const centroid=outer.reduce((sum,p)=>[sum[0]+p[0],sum[1]+p[1]],[0,0]).map(v=>v/outer.length);
-    if (inside(centroid) || outer.some(inside)) return true;
-    return boundsTouchDistrict(boundsOf(outer));
+    return inside(centroid) || boundsTouchDistrict(boundsOf(outer));
   };
   const kept = source.features.filter(feature => {
     const tags=feature?.properties||{}, g=feature?.geometry;
