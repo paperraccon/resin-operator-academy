@@ -183,7 +183,7 @@ function updateCompanions(dt){
  }
 }
 const touchDevice=window.matchMedia('(pointer: coarse)').matches;
-let workshopActive=false,paused=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0,savedWorld=null;
+let workshopActive=false,paused=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0,savedWorld=null,jumpVelocity=0,grounded=true;
 const multiplayer=createMultiplayer({scene,THREE,player,isActive:()=>workshopActive,getProfile:()=>currentProfile,onJoined:()=>startWorkshop()});
 friendSystem=initFriendSystem({getProfile:()=>currentProfile,multiplayer});
 if(currentProfile)friendSystem.start();
@@ -351,12 +351,12 @@ function updateAmbientDialogue(){
  for(const entry of ambientLines)if(entry.speaker.speechUntil&&now>entry.speaker.speechUntil){entry.speaker.bubble.visible=false;entry.speaker.speechUntil=0}
  if(ambientCaptionUntil&&now>ambientCaptionUntil){ambientCaption.style.display='none';ambientCaptionUntil=0}
  if(!workshopActive)return;
- if(!nextAmbientLineAt)nextAmbientLineAt=now+9000+Math.random()*7000;
- if(pendingAmbientReply&&now>=pendingAmbientReply.at){const reply=pendingAmbientReply;pendingAmbientReply=null;showAmbientLine(ambientLines[reply.speaker],reply.line);nextAmbientLineAt=now+15000+Math.random()*9000;return}
+ if(!nextAmbientLineAt)nextAmbientLineAt=now+180000+Math.random()*240000;
+ if(pendingAmbientReply&&now>=pendingAmbientReply.at){const reply=pendingAmbientReply;pendingAmbientReply=null;showAmbientLine(ambientLines[reply.speaker],reply.line);nextAmbientLineAt=now+180000+Math.random()*240000;return}
  if(now>=nextAmbientLineAt){
   if(Math.random()<.58){const exchange=banter[Math.floor(Math.random()*banter.length)];showAmbientLine(ambientLines[exchange[0]],exchange[1]);pendingAmbientReply={speaker:exchange[2],line:exchange[3],at:now+5200+Math.random()*1800}}
   else{let entry=ambientLines[Math.floor(Math.random()*ambientLines.length)];let line=entry.lines[Math.floor(Math.random()*entry.lines.length)];for(let tries=0;line===lastAmbientLine&&tries<5;tries++)line=entry.lines[Math.floor(Math.random()*entry.lines.length)];lastAmbientLine=line;showAmbientLine(entry,line)}
-  nextAmbientLineAt=now+14500+Math.random()*10500
+  nextAmbientLineAt=now+180000+Math.random()*240000
  }
 }
 const mainMenu=document.querySelector('#main-menu');
@@ -406,6 +406,13 @@ pauseStyle.textContent=`
 #pause-card button{width:100%;margin-top:9px;padding:13px;border:1px solid #c99a55;background:#d6a35f;color:#172128;font-weight:700;cursor:pointer}
 #pause-card button.secondary{background:#1b2b32;color:#e8c28c;border-color:#637177}
 #pause-status{min-height:17px;margin-top:12px;color:#aebdc0;font-size:12px;line-height:1.45}
+#pause-card .pause-section{margin-top:16px;padding-top:14px;border-top:1px solid #ffffff20}
+#pause-card .pause-section-title{display:block;color:#d9ae70;font-size:10px;letter-spacing:1.5px;margin-bottom:9px}
+#graphics-options{display:none;margin-top:10px;padding:12px;background:#0d171c;border:1px solid #52636a}
+#graphics-options.open{display:block}
+#graphics-options label{display:block;color:#c5d0d1;font-size:11px}
+#graphics-quality{width:100%;margin-top:8px;padding:11px;background:#17252b;border:1px solid #637177;color:#f0f3f2;font:12px Arial}
+
 #reset-confirm{display:none;margin-top:14px;padding:13px;background:#0b1419;border:1px solid #8e5148}
 #reset-confirm p{font-size:12px;line-height:1.5;color:#e4b7ae;margin:0 0 10px}
 #reset-confirm input{width:100%;box-sizing:border-box;padding:12px;background:#101a20;border:1px solid #8e5148;color:#fff;font-size:15px}
@@ -413,8 +420,12 @@ pauseStyle.textContent=`
 `;
 document.head.append(pauseStyle);
 const pauseOverlay=document.createElement('div');pauseOverlay.id='pause-overlay';
-pauseOverlay.innerHTML='<section id="pause-card"><small class="pause-kicker">RESIN OPERATOR ACADEMY · ПАУЗА</small><h2>Игра приостановлена</h2><button id="pause-resume">ВЕРНУТЬСЯ В ИГРУ</button><button id="pause-save" class="secondary">СОХРАНИТЬ ПРОГРЕСС</button><button id="pause-menu" class="secondary">ВЫЙТИ В ГЛАВНОЕ МЕНЮ</button><button id="pause-reset" class="secondary">ОБНУЛИТЬ ПРОГРЕСС</button><div id="pause-status" role="status" aria-live="polite"></div><div id="reset-confirm"><p>Все сохранённые результаты этого профиля будут удалены. Для подтверждения введи слово <b>УДАЛИТЬ</b>.</p><input id="reset-word" autocomplete="off" placeholder="Введи УДАЛИТЬ"><button id="reset-accept" disabled>ПОДТВЕРДИТЬ УДАЛЕНИЕ</button><button id="reset-cancel" class="secondary">ОТМЕНА</button></div></section>';
+pauseOverlay.innerHTML='<section id="pause-card"><small class="pause-kicker">RESIN OPERATOR ACADEMY · ПАУЗА</small><h2>Игра приостановлена</h2><button id="pause-resume">ВЕРНУТЬСЯ В ИГРУ</button><div class="pause-section"><small class="pause-section-title">ГРАФИКА</small><button id="pause-graphics-toggle" class="secondary">НАСТРОИТЬ ГРАФИКУ ⚙</button><div id="graphics-options"><label for="graphics-quality">Качество изображения</label><select id="graphics-quality"><option value="low">Низкое — для слабых ПК</option><option value="medium">Среднее — баланс</option><option value="high">Высокое — лучшее качество</option></select></div></div><button id="pause-save" class="secondary">СОХРАНИТЬ ПРОГРЕСС</button><button id="pause-menu" class="secondary">ВЫЙТИ В ГЛАВНОЕ МЕНЮ</button><button id="pause-reset" class="secondary">ОБНУЛИТЬ ПРОГРЕСС</button><div id="pause-status" role="status" aria-live="polite"></div><div id="reset-confirm"><p>Все сохранённые результаты этого профиля будут удалены. Для подтверждения введи слово <b>УДАЛИТЬ</b>.</p><input id="reset-word" autocomplete="off" placeholder="Введи УДАЛИТЬ"><button id="reset-accept" disabled>ПОДТВЕРДИТЬ УДАЛЕНИЕ</button><button id="reset-cancel" class="secondary">ОТМЕНА</button></div></section>';
 document.body.append(pauseOverlay);
+audio.moveControlsToPause?.();
+const graphicsOptions=document.querySelector('#graphics-options');
+document.querySelector('#pause-graphics-toggle').addEventListener('click',()=>graphicsOptions.classList.toggle('open'));
+document.querySelector('#graphics-quality').addEventListener('change',e=>applyGraphicsQuality(e.target.value));
 const pauseStatus=document.querySelector('#pause-status'),resetConfirm=document.querySelector('#reset-confirm'),resetWord=document.querySelector('#reset-word'),resetAccept=document.querySelector('#reset-accept');
 function pauseGame(){
  if(paused)return;
@@ -461,7 +472,7 @@ document.addEventListener('keydown',e=>{
   pauseGame();return;
  }
  if(paused)return;
- keys[e.code]=true;if(e.code==='KeyE')interact();
+ if(e.code==='Space'){e.preventDefault();if(workshopActive&&grounded&&!paused&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block'){jumpVelocity=6.4;grounded=false}}keys[e.code]=true;if(e.code==='KeyE')interact();
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Escape')ignoreEscapeUntilKeyup=false});
 renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
@@ -478,10 +489,13 @@ if(touchDevice){
  look.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch-dy*.0035,-1.2,1.2)});
  const endLook=e=>{if(e.pointerId===lookPointer)lookPointer=null};look.addEventListener('pointerup',endLook);look.addEventListener('pointercancel',endLook);
  document.querySelector('#touch-interact').addEventListener('click',interact);
+document.querySelector('#touch-jump').addEventListener('click',()=>{if(workshopActive&&grounded&&!paused){jumpVelocity=6.4;grounded=false}});
 }
-let low=false;document.querySelector('#quality').addEventListener('click',e=>{low=!low;renderer.shadowMap.enabled=!low;renderer.setPixelRatio(Math.min(devicePixelRatio,low?.75:1.15));e.currentTarget.textContent=low?'ГРАФИКА: НИЗКАЯ':'ГРАФИКА: СРЕДНЯЯ'});
+let qualityLevel=(()=>{try{return localStorage.getItem('roa-graphics-quality')||'medium'}catch{return 'medium'}})();
+function applyGraphicsQuality(level){qualityLevel=['low','medium','high'].includes(level)?level:'medium';const config={low:{ratio:.78,shadows:false,map:512},medium:{ratio:1.15,shadows:true,map:768},high:{ratio:1.5,shadows:true,map:1024}}[qualityLevel];renderer.shadowMap.enabled=config.shadows;sun.shadow.mapSize.set(config.map,config.map);renderer.setPixelRatio(Math.min(devicePixelRatio,config.ratio));renderer.shadowMap.needsUpdate=true;try{localStorage.setItem('roa-graphics-quality',qualityLevel)}catch{}const selector=document.querySelector('#graphics-quality');if(selector)selector.value=qualityLevel}
+applyGraphicsQuality(qualityLevel);
 const clock=new THREE.Clock();let lastFrameAt=0;
-function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrameAt<20)return;lastFrameAt=now;const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;if(moving&&now-lastStepAt>(sprint?270:390)){audio.footstep(sprint);lastStepAt=now}playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}if(performance.now()<handActionUntil){const pulse=Math.sin((handActionUntil-performance.now())/520*Math.PI);firstPersonHands.position.z=-pulse*.22;firstPersonHands.rotation.x=-pulse*.18}else{firstPersonHands.position.z=0;firstPersonHands.rotation.x=0}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrameAt<20)return;lastFrameAt=now;const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen())){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=sprint?8:4.8;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-16,16);if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;if(moving&&now-lastStepAt>(sprint?270:390)){audio.footstep(sprint);lastStepAt=now}playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}if(!grounded||player.position.y>0){jumpVelocity-=18*dt;player.position.y+=jumpVelocity*dt;if(player.position.y<=0){player.position.y=0;jumpVelocity=0;grounded=true}}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}if(performance.now()<handActionUntil){const pulse=Math.sin((handActionUntil-performance.now())/520*Math.PI);firstPersonHands.position.z=-pulse*.22;firstPersonHands.rotation.x=-pulse*.18}else{firstPersonHands.position.z=0;firstPersonHands.rotation.x=0}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
 animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,low?.75:1.15))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,qualityLevel==='low'?.78:qualityLevel==='high'?1.5:1.15))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
