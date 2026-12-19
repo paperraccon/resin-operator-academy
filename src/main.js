@@ -12,7 +12,7 @@ import { initFriendSystem } from './friends.js';
 import { createAudioSystem } from './audio.js';
 import { createAssessment } from './assessment.js';
 import { createCityWorld } from './city-world.js';
-import { WORLD_METERS_PER_UNIT, FACTORY_FLOOR_WIDTH_METERS, FACTORY_FLOOR_DEPTH_METERS } from './world-scale.js';
+import { WORLD_METERS_PER_UNIT, FACTORY_WORLD_ORIGIN, FACTORY_SITE_CLEAR_RADIUS_METERS, FACTORY_FLOOR_WIDTH_METERS, FACTORY_FLOOR_DEPTH_METERS } from './world-scale.js';
 const audio=createAudioSystem();
 
 let currentProfile = null, friendSystem = null, progressReady = false;
@@ -423,9 +423,9 @@ function loadCityWorld() {
  app.appendChild(notice);
  cityWorldPromise = createCityWorld(scene, THREE, {
   url: '/maps/mogilev-city.geojson',
-  center: [30.350597, 53.876159],
+  center: [FACTORY_WORLD_ORIGIN.longitude, FACTORY_WORLD_ORIGIN.latitude],
   metersPerUnit: WORLD_METERS_PER_UNIT,
-  excludeBuildingRadius: 115,
+  excludeBuildingRadius: FACTORY_SITE_CLEAR_RADIUS_METERS,
   onProgress: progress => {
    if (progress.complete) notice.textContent = 'КАРТА ГОРОДА ПОДКЛЮЧЕНА · ' + progress.buildings.toLocaleString('ru-RU') + ' ЗДАНИЙ · ' + progress.roads.toLocaleString('ru-RU') + ' УЧАСТКОВ ДОРОГ';
    else notice.textContent = 'ЗАГРУЗКА КАРТЫ МОГИЛЁВА · ' + Math.round(progress.processed / progress.total * 100) + '%';
