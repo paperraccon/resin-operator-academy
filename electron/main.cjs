@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, dialog, session } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const crypto = require('crypto');
@@ -258,6 +258,23 @@ function startLocalServer() {
   });
 }
 
+function configureMediaPermissions() {
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    let requestingOrigin = '';
+    try {
+      requestingOrigin = new URL(details.requestingUrl).origin;
+    } catch {
+      // Invalid or missing requesting URL is never trusted.
+    }
+    const fromThisApp = requestingOrigin === localOrigin && webContents.getURL().startsWith(localOrigin + '/');
+    const audioOnly = permission === 'media' &&
+      Array.isArray(details.mediaTypes) &&
+      details.mediaTypes.includes('audio') &&
+      !details.mediaTypes.includes('video');
+    callback(fromThisApp && audioOnly);
+  });
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -328,6 +345,7 @@ function setupAutoUpdates() {
 app.whenReady().then(async () => {
   try {
     await startLocalServer();
+    configureMediaPermissions();
     createWindow();
     setupAutoUpdates();
 
