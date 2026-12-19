@@ -103,7 +103,7 @@ export function createCityWorld(scene, THREE, options = {}) {
     }
     if (!tags.building) return;
     const levels = Number(tags['building:levels']);
-    const taggedHeight = Number.parseFloat(String(tags.height || '').replace(/[^d.]/g, ''));
+    const taggedHeight = Number.parseFloat(String(tags.height || '').replace(/[^\\d.]/g, ''));
     const height = Number.isFinite(taggedHeight) && taggedHeight > 0
       ? taggedHeight
       : (Number.isFinite(levels) && levels > 0 ? levels * 3 : defaultBuildingHeight);
@@ -111,13 +111,35 @@ export function createCityWorld(scene, THREE, options = {}) {
     if (geometry.type === 'MultiPolygon') geometry.coordinates.forEach(polygon => building(polygon, height, materials.building));
   }
 
+  function normalizeData(data) {
+    if (data?.type === 'FeatureCollection' && Array.isArray(data.features)) return data;
+    if (!Array.isArray(data?.elements)) {
+      throw new Error('City data must be GeoJSON or an Overpass JSON response.');
+    }
+    const features = [];
+    for (const element of data.elements) {
+      if (element.type !== 'way' || !element.tags || !Array.isArray(element.geometry)) continue;
+      const coords = element.geometry
+        .filter(point => Number.isFinite(point.lon) && Number.isFinite(point.lat))
+        .map(point => [point.lon, point.lat]);
+      if (coords.length < 2) continue;
+      if (element.tags.highway) {
+        features.push({ type: 'Feature', properties: element.tags,
+          geometry: { type: 'LineString', coordinates: coords } });
+      } else if (element.tags.building && coords.length >= 4) {
+        if (coords[0][0] !== coords.at(-1)[0] || coords[0][1] !== coords.at(-1)[1]) coords.push(coords[0]);
+        features.push({ type: 'Feature', properties: element.tags,
+          geometry: { type: 'Polygon', coordinates: [coords] } });
+      }
+    }
+    return { type: 'FeatureCollection', features };
+  }
+
   async function load() {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`City data request failed: HTTP ${response.status} (${url})`);
-    const data = await response.json();
-    if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
-      throw new Error('City data must be a GeoJSON FeatureCollection in WGS84.');
-    }
+    const rawData = await response.json();
+    const data = normalizeData(rawData);
     const materials = {
       road: new THREE.MeshStandardMaterial({ color: roadColor, roughness: 0.98 }),
       building: new THREE.MeshStandardMaterial({ color: buildingColor, roughness: 0.88 })
@@ -144,5 +166,5 @@ export function createCityWorld(scene, THREE, options = {}) {
     };
   }
 
-  return { group: root, load };
+  return { group: root, load, project };
 }
