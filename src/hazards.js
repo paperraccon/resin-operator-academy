@@ -160,5 +160,5 @@ export function createHazards(scene, THREE, player) {
     }
     hud.textContent = 'ОПАСНОСТЬ В ЦЕХЕ · ОСТАЛОСЬ: ' + '♥'.repeat(lives) + '♡'.repeat(3 - lives) + ' · SHIFT — БЕГ · SPACE — ПРЫЖОК · ПОГРУЗЧИК НА МАРШРУТЕ';
   }
-  return { update };
+  return { update, penalize: hitPlayer };
 }
