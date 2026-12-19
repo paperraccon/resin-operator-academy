@@ -12,6 +12,7 @@ import { initFriendSystem } from './friends.js';
 import { createAudioSystem } from './audio.js';
 import { createAssessment } from './assessment.js';
 import { createCityWorld } from './city-world.js';
+import { createVehicle } from './vehicle.js';
 import { WORLD_METERS_PER_UNIT, FACTORY_WORLD_ORIGIN, FACTORY_SITE_CLEAR_RADIUS_METERS, FACTORY_FLOOR_WIDTH_METERS, FACTORY_FLOOR_DEPTH_METERS } from './world-scale.js';
 const audio=createAudioSystem();
 
@@ -21,6 +22,7 @@ initAuthGate({ onAuthenticated: async profile => { await loadGameProgress(); cur
 // Procedural geometry keeps the first prototype lightweight: no large model downloads.
 const app=document.querySelector('#app');
 const scene=new THREE.Scene();
+const vehicle=createVehicle(THREE,scene);
 scene.background=new THREE.Color(0x9aa8aa);
 scene.fog=new THREE.Fog(0x9aa8aa,1200,42000);
 const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,50000);
@@ -196,7 +198,7 @@ function updateCompanions(dt){
  }
 }
 const touchDevice=window.matchMedia('(pointer: coarse)').matches;
-let workshopActive=false,paused=false,teleportMenuOpen=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0,savedWorld=null,jumpVelocity=0,grounded=true,flightMode=false;
+let workshopActive=false,paused=false,teleportMenuOpen=false,isDriving=false,moveX=0,moveY=0,lookPointer=null,lastLookX=0,lastLookY=0,savedWorld=null,jumpVelocity=0,grounded=true,flightMode=false;
 const multiplayer=createMultiplayer({scene,THREE,player,isActive:()=>workshopActive,getProfile:()=>currentProfile,onJoined:()=>startWorkshop()});
 friendSystem=initFriendSystem({getProfile:()=>currentProfile,multiplayer});
 if(currentProfile)friendSystem.start();
@@ -206,7 +208,7 @@ function closeInfo(relock=true){panel.classList.add('hidden');panel.classList.re
 function closeCrewPanel(relock=true){crewPanel.style.display='none';activeCrew=null;if(relock&&workshopActive&&!touchDevice&&!paused&&!ibcConsole.isOpen())renderer.domElement.requestPointerLock?.()}
 let nearbyCrew=null;
 function nearestCrew(){if(multiplayer.isOnlineMode())return null;let best=null,bestDist=3.25;for(const c of companions){const d=Math.hypot(c.group.position.x-player.position.x,c.group.position.z-player.position.z);if(d<bestDist){best=c;bestDist=d}}return best}
-function pick(){if(ibcConsole.isOpen()||crewPanel.style.display==='block'){selected=null;target.style.opacity='0';return}nearbyCrew=nearestCrew();if(nearbyCrew){selected=null;target.textContent='E — поговорить с сотрудником';target.style.opacity='1';if(touchDevice)document.querySelector('#touch-interact').textContent='ПОГОВОРИТЬ';return}if(touchDevice)document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?(selected.userData.inspect.kind==='valve'?'E — повернуть маховик · '+selected.userData.inspect.title:selected.userData.inspect.kind==='button'?'E — нажать · '+selected.userData.inspect.title:selected.userData.inspect.kind==='pump'?'E — запуск / остановка · '+selected.userData.inspect.title:selected.userData.inspect.kind==='hatch'?'E — открыть / закрыть · '+selected.userData.inspect.title:selected.userData.inspect.kind==='pickup'?'E — поднять · '+selected.userData.inspect.title:selected.userData.inspect.title):'';target.style.opacity=selected?'1':'0'}
+function pick(){if(isDriving){selected=null;target.style.opacity='0';updateVehicleControls();return}if(!isDriving){updateVehicleControls()}if(ibcConsole.isOpen()||crewPanel.style.display==='block'){selected=null;target.style.opacity='0';return}nearbyCrew=nearestCrew();if(nearbyCrew){selected=null;target.textContent='E — поговорить с сотрудником';target.style.opacity='1';if(touchDevice)document.querySelector('#touch-interact').textContent='ПОГОВОРИТЬ';return}if(touchDevice)document.querySelector('#touch-interact').textContent='ОСМОТРЕТЬ';raycaster.setFromCamera(center,camera);const hit=raycaster.intersectObjects(inspectables,false).find(h=>h.object.userData.inspect);selected=hit?.object||null;target.textContent=selected?(selected.userData.inspect.kind==='valve'?'E — повернуть маховик · '+selected.userData.inspect.title:selected.userData.inspect.kind==='button'?'E — нажать · '+selected.userData.inspect.title:selected.userData.inspect.kind==='pump'?'E — запуск / остановка · '+selected.userData.inspect.title:selected.userData.inspect.kind==='hatch'?'E — открыть / закрыть · '+selected.userData.inspect.title:selected.userData.inspect.kind==='pickup'?'E — поднять · '+selected.userData.inspect.title:selected.userData.inspect.title):'';target.style.opacity=selected?'1':'0'}
 function dropCarriedItem(){if(!carriedItem)return;const item=carriedItem;camera.remove(item.group);scene.add(item.group);const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));item.group.position.copy(player.position).addScaledVector(forward,1.25);item.group.position.y=0;item.group.rotation.set(0,yaw,0);item.hit.visible=true;carriedItem=null;target.textContent='Бочка установлена';audio.click()}
 function interact(){if(!panel.classList.contains('hidden')){closeInfo(false);return}if(ibcConsole.isOpen()||crewPanel.style.display==='block')return;nearbyCrew=nearestCrew();if(nearbyCrew){openCrewPanel(nearbyCrew);releasePointerLock();return}if(selected?.userData.inspect?.action==='ibc-console'){ibcConsole.open();panel.classList.add('hidden');releasePointerLock();return}if(selected){const data=selected.userData.inspect;if(data.kind==='valve'){data.open=!data.open;data.wheel.rotation.z+=Math.PI/2;target.textContent=data.title+' · '+(data.open?'ОТКРЫТ':'ЗАКРЫТ');handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='pump'){data.running=!data.running;data.motor.material.color.setHex(data.running?0x5ca879:0x657d83);target.textContent=data.title+' · '+(data.running?'РАБОТАЕТ':'ОСТАНОВЛЕН');handActionUntil=performance.now()+420;audio.click();return}if(data.kind==='hatch'){data.open=!data.open;data.hinge.rotation.x=data.open?-1.15:0;target.textContent=data.title+' · '+(data.open?'ОТКРЫТ':'ЗАКРЫТ');handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='pickup'&&!carriedItem){data.group.parent?.remove(data.group);camera.add(data.group);data.group.position.set(.34,-.42,-.82);data.group.rotation.set(0,0,0);data.hit.visible=false;carriedItem=data;target.textContent='Бочка поднята · G — поставить';handActionUntil=performance.now()+520;audio.click();return}if(data.kind==='button'){data.pressed=!data.pressed;data.button.position.z=data.pressed?7.59:7.55;data.button.material.color.setHex(data.pressed?0x5ca879:0x9b493e);target.textContent=data.title+' · '+(data.pressed?'НАЖАТА':'ОТПУЩЕНА');handActionUntil=performance.now()+420;audio.click();return}showInfo(data);handActionUntil=performance.now()+420}}
 
@@ -376,6 +378,31 @@ function updateAmbientDialogue(){
  }
 }
 const mainMenu=document.querySelector('#main-menu');
+function updateVehicleControls(){
+ const driveButton=document.querySelector('#touch-drive'),cameraButton=document.querySelector('#touch-camera'),hud=document.querySelector('#vehicle-hud');
+ if(driveButton){driveButton.textContent=isDriving?'ВЫЙТИ ИЗ АВТО':'СЕСТЬ В АВТО';driveButton.disabled=!isDriving&&Math.hypot(vehicle.group.position.x-player.position.x,vehicle.group.position.z-player.position.z)>6}
+ if(cameraButton){cameraButton.disabled=!isDriving;cameraButton.textContent='КАМЕРА · '+(vehicle.cameraMode==='third'?'3-Е ЛИЦО':'1-Е ЛИЦО')}
+ if(hud){hud.classList.toggle('hidden',!isDriving);if(isDriving)hud.textContent='АВТО · '+Math.round(Math.abs(vehicle.speed)*3.6)+' КМ/Ч · '+(vehicle.cameraMode==='third'?'ВИД СЗАДИ':'КАБИНА')}
+}
+function toggleDriving(){
+ if(!workshopActive||paused||teleportMenuOpen)return;
+ if(!isDriving){
+  if(Math.hypot(vehicle.group.position.x-player.position.x,vehicle.group.position.z-player.position.z)>6)return;
+  isDriving=true;setFlightMode(false);yaw=vehicle.group.rotation.y;pitch=0;
+  playerRig.group.visible=false;firstPersonHands.visible=false;releasePointerLock();
+ }else{
+  isDriving=false;
+  player.position.set(vehicle.group.position.x+Math.cos(vehicle.group.rotation.y)*2,0,vehicle.group.position.z-Math.sin(vehicle.group.rotation.y)*2);
+  player.rotation.y=vehicle.group.rotation.y+Math.PI;yaw=vehicle.group.rotation.y;pitch=0;
+  firstPersonHands.visible=true;
+  if(!touchDevice)renderer.domElement.requestPointerLock?.();
+ }
+ updateVehicleControls();
+}
+function toggleVehicleCamera(){
+ if(!isDriving)return;
+ vehicle.toggleCamera();updateVehicleControls();
+}
 function setFlightMode(enabled){flightMode=!!enabled;if(flightMode){grounded=false;jumpVelocity=0;player.position.y=Math.max(player.position.y,5)}else{player.position.y=0;grounded=true;jumpVelocity=0}const button=document.querySelector('#touch-flight');if(button)button.textContent='РЕЖИМ ПОЛЁТА: '+(flightMode?'ВКЛ':'ВЫКЛ');const up=document.querySelector('#touch-jump');if(up)up.textContent=flightMode?'ВВЕРХ':'ПРЫЖОК';const down=document.querySelector('#touch-descend');if(down)down.style.display=flightMode?'block':'none';}
 const teleportMenu=document.querySelector('#teleport-menu');
 function openTeleportMenu(){
@@ -390,11 +417,11 @@ function openTeleportMenu(){
 function closeTeleportMenu(relock=true){
  if(!teleportMenuOpen)return;
  teleportMenuOpen=false;teleportMenu.classList.add('hidden');
- if(relock&&workshopActive&&!touchDevice&&!paused)renderer.domElement.requestPointerLock?.();
+ if(relock&&workshopActive&&!touchDevice&&!paused&&!isDriving)renderer.domElement.requestPointerLock?.();
 }
 function teleportToFactory(){
  setFlightMode(false);
- player.position.set(0,0,13);
+ if(isDriving){vehicle.group.position.set(0,0,13);vehicle.group.rotation.y=0;vehicle.speed=0;yaw=0}else player.position.set(0,0,13);
  player.rotation.y=0;yaw=0;pitch=0;
  closeTeleportMenu(true);
  scheduleProgressSave();
@@ -526,7 +553,7 @@ function pauseGame(){
  releasePointerLock();document.querySelector('#move-stick')?.style.setProperty('transform','translate(0,0)');
  pauseOverlay.style.display='grid';resetConfirm.style.display='none';resetWord.value='';resetAccept.disabled=true;pauseStatus.textContent='Нажми ESC или кнопку, чтобы продолжить.';
 }
-function resumeGame(){paused=false;pauseOverlay.style.display='none';resetConfirm.style.display='none';openPausePage('home');if(workshopActive&&!touchDevice&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block')renderer.domElement.requestPointerLock?.()}
+function resumeGame(){paused=false;pauseOverlay.style.display='none';resetConfirm.style.display='none';openPausePage('home');if(workshopActive&&!touchDevice&&!isDriving&&panel.classList.contains('hidden')&&!ibcConsole.isOpen()&&crewPanel.style.display!=='block')renderer.domElement.requestPointerLock?.()}
 document.querySelector('#pause-resume').addEventListener('click',resumeGame);
 document.querySelector('#pause-save').addEventListener('click',async()=>{pauseStatus.textContent='Сохраняем на сервер…';pauseStatus.textContent=await saveGameProgress()?'Прогресс сохранён в профиле на сервере.':'Не удалось сохранить. Проверь подключение к интернету.'});
 document.querySelector('#pause-menu').addEventListener('click',()=>{paused=false;pauseOverlay.style.display='none';backMenu.click()});
@@ -555,7 +582,7 @@ document.addEventListener('pointerlockchange',()=>{
   }
  }
 });
-document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
+document.addEventListener('mousemove',e=>{if(locked&&!isDriving){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-1.2,1.2)}});
 document.addEventListener('keydown',e=>{
  if(e.code==='Escape'){
   e.preventDefault();e.stopPropagation();
@@ -568,6 +595,8 @@ document.addEventListener('keydown',e=>{
   pauseGame();return;
  }
  if(e.code==='KeyM'&&workshopActive&&!e.repeat){e.preventDefault();openTeleportMenu();return}
+ if(e.code==='KeyB'&&workshopActive&&!e.repeat){e.preventDefault();toggleDriving();return}
+ if(e.code==='KeyC'&&workshopActive&&!e.repeat){e.preventDefault();toggleVehicleCamera();return}
  if(paused||teleportMenuOpen)return;
  if(e.code==='KeyE'&&!panel.classList.contains('hidden')){closeInfo(true);return}
  if(e.code==='KeyE'&&crewPanel.style.display==='block'){closeCrewPanel(true);return}
@@ -575,9 +604,11 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Escape')ignoreEscapeUntilKeyup=false});
 document.querySelector('#touch-flight').addEventListener('click',()=>setFlightMode(!flightMode));
+document.querySelector('#touch-drive').addEventListener('click',toggleDriving);
+document.querySelector('#touch-camera').addEventListener('click',toggleVehicleCamera);
 document.querySelector('#touch-jump').addEventListener('click',()=>{if(flightMode)player.position.y=Math.min(2500,player.position.y+12);else if(workshopActive&&grounded&&!paused){jumpVelocity=6.4;grounded=false}});
 document.querySelector('#touch-descend').addEventListener('click',()=>{if(flightMode)player.position.y=Math.max(2,player.position.y-12)});
-renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
+renderer.domElement.addEventListener('click',()=>{if(!touchDevice&&workshopActive&&!isDriving&&!locked&&panel.classList.contains('hidden'))renderer.domElement.requestPointerLock?.()});
 if(touchDevice){
  const stickArea=document.querySelector('#move-pad'),stick=document.querySelector('#move-stick');let stickPointer=null;
  const resetStick=()=>{stickPointer=null;moveX=0;moveY=0;stick.style.transform='translate(0,0)'};
@@ -588,7 +619,7 @@ if(touchDevice){
  function updateStick(e){const r=stickArea.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=42,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max}moveX=dx/max;moveY=dy/max;stick.style.transform=`translate(${dx}px,${dy}px)`}
  const look=document.querySelector('#look-zone');
  look.addEventListener('pointerdown',e=>{lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;look.setPointerCapture(e.pointerId)});
- look.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch-dy*.0035,-1.2,1.2)});
+ look.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer||isDriving)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch-dy*.0035,-1.2,1.2)});
  const endLook=e=>{if(e.pointerId===lookPointer)lookPointer=null};look.addEventListener('pointerup',endLook);look.addEventListener('pointercancel',endLook);
  document.querySelector('#touch-interact').addEventListener('click',interact);
 
@@ -597,7 +628,20 @@ let qualityLevel=(()=>{try{return localStorage.getItem('roa-graphics-quality')||
 function applyGraphicsQuality(level){qualityLevel=['low','medium','high'].includes(level)?level:'medium';const config={low:{ratio:.85,shadows:false,map:512},medium:{ratio:1.25,shadows:true,map:1536},high:{ratio:1.6,shadows:true,map:2048}}[qualityLevel];renderer.shadowMap.enabled=config.shadows;sun.shadow.mapSize.set(config.map,config.map);renderer.setPixelRatio(Math.min(devicePixelRatio,config.ratio));renderer.shadowMap.needsUpdate=true;try{localStorage.setItem('roa-graphics-quality',qualityLevel)}catch{}const selector=document.querySelector('#graphics-quality');if(selector)selector.value=qualityLevel}
 applyGraphicsQuality(qualityLevel);
 const clock=new THREE.Clock();let lastFrameAt=0;
-function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrameAt<20)return;lastFrameAt=now;const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(!teleportMenuOpen&&(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen()))){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=flightMode?(sprint?150:65):(sprint?8:4.8);const forward=flightMode?new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)):new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-14000,24500);player.position.z=THREE.MathUtils.clamp(player.position.z,-14500,25000);if(flightMode){if(keys.Space)player.position.y=Math.min(2500,player.position.y+speed*dt);if(keys.ControlLeft||keys.ControlRight)player.position.y=Math.max(2,player.position.y-speed*dt)}if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;if(moving&&now-lastStepAt>(sprint?270:390)){audio.footstep(sprint);lastStepAt=now}playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}if(!flightMode&&(!grounded||player.position.y>0)){jumpVelocity-=18*dt;player.position.y+=jumpVelocity*dt;if(player.position.y<=0){player.position.y=0;jumpVelocity=0;grounded=true}}camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()}else{selected=null;target.style.opacity='0'}for(const hit of inspectables){const item=hit.userData.inspect;if(item?.kind==='pump'&&item.running)item.rotor.rotation.z+=dt*12}if(performance.now()<handActionUntil){const pulse=Math.sin((handActionUntil-performance.now())/520*Math.PI);firstPersonHands.position.z=-pulse*.22;firstPersonHands.rotation.x=-pulse*.18}else{firstPersonHands.position.z=0;firstPersonHands.rotation.x=0}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const now=performance.now();if(now-lastFrameAt<20)return;lastFrameAt=now;const dt=Math.min(clock.getDelta(),.04);if(!paused){if(workshopActive){let moving=false;if(isDriving){
+ const throttle=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+ const steer=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+(touchDevice?moveX:0);
+ vehicle.update(dt,throttle,THREE.MathUtils.clamp(steer,-1,1));
+ player.position.copy(vehicle.group.position);player.rotation.y=vehicle.group.rotation.y;
+ yaw=vehicle.group.rotation.y;
+}else if(!teleportMenuOpen&&(locked||(touchDevice&&crewPanel.style.display!=='block'&&!ibcConsole.isOpen()))){const dir=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)dir.z-=1;if(keys.KeyS||keys.ArrowDown)dir.z+=1;if(keys.KeyA||keys.ArrowLeft)dir.x-=1;if(keys.KeyD||keys.ArrowRight)dir.x+=1;if(touchDevice){dir.x+=moveX;dir.z+=moveY}dir.normalize();const sprint=keys.ShiftLeft||keys.ShiftRight;const speed=flightMode?(sprint?150:65):(sprint?8:4.8);const forward=flightMode?new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)):new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(forward,-dir.z*speed*dt);player.position.addScaledVector(right,dir.x*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-14000,24500);player.position.z=THREE.MathUtils.clamp(player.position.z,-14500,25000);if(flightMode){if(keys.Space)player.position.y=Math.min(2500,player.position.y+speed*dt);if(keys.ControlLeft||keys.ControlRight)player.position.y=Math.max(2,player.position.y-speed*dt)}if(dir.lengthSq()>.01)player.rotation.y=yaw+Math.PI;moving=dir.lengthSq()>.01;if(moving&&now-lastStepAt>(sprint?270:390)){audio.footstep(sprint);lastStepAt=now}playerRig.phase+=dt*(moving?10:2);const swing=moving?Math.sin(playerRig.phase)*.48:0;playerRig.legs[0].rotation.x=swing;playerRig.legs[1].rotation.x=-swing;playerRig.arms[0].rotation.x=-swing*.65;playerRig.arms[1].rotation.x=swing*.65}if(isDriving){
+ if(vehicle.cameraMode==='first'){camera.position.copy(vehicle.cockpitPosition());camera.rotation.order='YXZ';camera.rotation.set(0,vehicle.group.rotation.y,0)}
+ else{const desired=vehicle.followPosition();camera.position.lerp(desired,1-Math.exp(-5*dt));camera.lookAt(vehicle.group.position.x,1.2,vehicle.group.position.z)}
+ updateVehicleControls();
+}else{
+ if(!flightMode&&(!grounded||player.position.y>0)){jumpVelocity-=18*dt;player.position.y+=jumpVelocity*dt;if(player.position.y<=0){player.position.y=0;jumpVelocity=0;grounded=true}}
+ camera.position.set(player.position.x,player.position.y+1.66+(moving?Math.sin(playerRig.phase*2)*.025:0),player.position.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);pick()
+}}else{selected=null;target.style.opacity='0'}for(const hit of inspectables){const item=hit.userData.inspect;if(item?.kind==='pump'&&item.running)item.rotor.rotation.z+=dt*12}if(performance.now()<handActionUntil){const pulse=Math.sin((handActionUntil-performance.now())/520*Math.PI);firstPersonHands.position.z=-pulse*.22;firstPersonHands.rotation.x=-pulse*.18}else{firstPersonHands.position.z=0;firstPersonHands.rotation.x=0}updateCompanions(dt);updateAmbientDialogue();multiplayer.update()}renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,qualityLevel==='low'?.85:qualityLevel==='high'?1.6:1.25))});
 setTimeout(()=>{const l=document.querySelector('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),550)},300);
