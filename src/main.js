@@ -23,7 +23,6 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;
-sun.shadow.mapSize.set(768,768);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.12;
@@ -32,7 +31,7 @@ app.insertBefore(renderer.domElement,app.firstChild);
 const material=(color,metalness=0,roughness=.6)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 const M={concrete:material(0x606a6b,.12,.9),steel:material(0x9ba7a8,.82,.28),dark:material(0x303d42,.72,.4),paint:material(0x657d83,.55,.4),yellow:material(0xd5a13e,.25,.48),blue:material(0x557c89,.45,.36),orange:material(0xb8753b,.38,.42),white:material(0xd6dedc,.12,.55),black:material(0x171f22,.25,.55)};
 scene.add(new THREE.HemisphereLight(0xdce9ed,0x384347,1.35));
-const sun=new THREE.DirectionalLight(0xffe6c6,2.1);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe6c6,2.1);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(768,768);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
 const fill=new THREE.DirectionalLight(0xb4d5e0,.8);fill.position.set(15,12,-15);scene.add(fill);
 for(const [x,z,power] of [[-10,-7,48],[0,-7,55],[10,-7,48],[-10,8,35],[10,8,35]]){const l=new THREE.PointLight(0xffdfb1,power,18,2);l.position.set(x,7.2,z);scene.add(l)}
 
@@ -121,7 +120,7 @@ function playUiSound(){ensureAudio();if(audioContext?.state==='suspended')audioC
 function playFootstep(){if(!audioContext||audioContext.state!=='running')return;const now=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.setValueAtTime(115,now);osc.frequency.exponentialRampToValueAtTime(48,now+.11);gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.12,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+.13);osc.connect(gain);gain.connect(masterGain);osc.start(now);osc.stop(now+.14)}
 function stopHum(which){const node=which==='menu'?menuHum:workshopHum;if(node){try{node.osc.stop();node.gain.disconnect()}catch{}if(which==='menu')menuHum=null;else workshopHum=null}}
 function startHum(which){ensureAudio();if(!audioContext||audioContext.state!=='running')return;stopHum(which);const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.value=which==='menu'?110:54;gain.gain.value=which==='menu'?.012:.028;osc.connect(gain);gain.connect(masterGain);osc.start();if(which==='menu')menuHum={osc,gain};else workshopHum={osc,gain}}
-document.addEventListener('pointerdown',()=>{ensureAudio();if(audioContext?.state==='suspended')audioContext.resume();playUiSound()},{capture:true});
+document.addEventListener('pointerdown',()=>{ensureAudio();if(audioContext?.state==='suspended')audioContext.resume();playUiSound();if(!workshopActive)startHum('menu')},{capture:true});
 document.addEventListener('keydown',()=>{ensureAudio();if(audioContext?.state==='suspended')audioContext.resume()},{once:true});
 const companions=[];
 function makeCompanion(name,shirtColor,trouserColor,hairColor,isFemale=false){
@@ -183,6 +182,7 @@ function updateCompanions(dt){
   else{const step=Math.min(dist,dt*(c.task?1.7:1.15));c.group.position.x+=dx/dist*step;c.group.position.z+=dz/dist*step;c.group.rotation.y=Math.atan2(dx,dz)}
   const moving=dist>.65;c.phase+=dt*(moving?9:2);const swing=moving?Math.sin(c.phase)*.42:0;
   c.legs[0].rotation.x=swing;c.legs[1].rotation.x=-swing;c.arms[0].rotation.x=-swing*.6;c.arms[1].rotation.x=swing*.6;
+  const talkGesture=c.bubble.visible?Math.sin(c.phase*2.2)*.32:Math.sin(c.phase*.55)*.08;c.arms[0].rotation.z=.12+talkGesture;c.arms[1].rotation.z=-.12-talkGesture;
  }
 }
 const touchDevice=window.matchMedia('(pointer: coarse)').matches;
