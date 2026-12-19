@@ -61,7 +61,7 @@ export function createAudioSystem(){
  function speak(name,line){
   if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window))return false;
   const now=Date.now();if(now-lastSpeech<6500)return false;lastSpeech=now;
-  try{const u=new SpeechSynthesisUtterance(line);u.lang='ru-RU';u.rate=name.includes('Лера')?1.02:.94;u.pitch=name.includes('Лера')?1.12:.88;u.volume=settings.muted?0:settings.voices;
+  try{const u=new SpeechSynthesisUtterance(line);u.lang='ru-RU';u.rate=name.includes('Лера')?1.08:name.includes('Коля')?1.16:.88;u.pitch=name.includes('Лера')?1.34:name.includes('Коля')?1.18:.72;u.volume=settings.muted?0:settings.voices;
    if(!voiceReady)loadVoices();const ru=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('ru'));
    const female=name.includes('Лера');const preferred=ru.find(v=>female?/female|жен|milena|alena|irina/i.test(v.name):/male|муж|dmitry|yuri|pavel/i.test(v.name));if(preferred||ru[0])u.voice=preferred||ru[0];
    window.speechSynthesis.cancel();window.speechSynthesis.speak(u);return true
