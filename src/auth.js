@@ -1,6 +1,6 @@
 let profile = null;
 
-export function initAuthGate({ onAuthenticated = () => {} } = {}) {
+export function initAuthGate({ onAuthenticated = () => {}, onBeforeLogout = () => {} } = {}) {
   const style = document.createElement('style');
   style.textContent = [
     '#app{visibility:hidden}',
@@ -76,7 +76,7 @@ export function initAuthGate({ onAuthenticated = () => {} } = {}) {
     finally { busy = false; $('auth-submit').disabled = false; }
   });
   $('profile-logout').addEventListener('click', async () => {
-    try { await request('/logout', {}); } catch {}
+    try { await onBeforeLogout(); await request('/logout', {}); } catch {}
     profile = null; chip.style.display = 'none'; gate.style.display = 'grid';
     document.querySelector('#app').style.visibility = 'hidden';
     $('auth-login-first').value = ''; $('auth-login-last').value = ''; setMode('login');
