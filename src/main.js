@@ -200,7 +200,7 @@ function openCrewPanel(c){
  const actions=document.querySelector('#crew-actions');actions.innerHTML='';
  const choices=c===companions[1]?[['Проверить насос P-301',-5,5],['Проверить насос P-302',1,5]]:c===companions[0]?[['Осмотреть реактор R-101',-6,-3],['Проверить проход между насосами',1,5]]:[['Проверить пост IBC',18,5.8],['Проверить шкаф управления',19,8]];
  for(const [title,x,z] of choices){const button=document.createElement('button');button.textContent='Поручить: '+title;button.style.cssText='padding:12px;background:#38535b;color:white;border:1px solid #71919a;border-radius:7px;text-align:left';button.onclick=()=>{c.task={title,status:'Выполняется'};c.destination=new THREE.Vector3(x,0,z);document.querySelector('#crew-dialogue').textContent='Принято. Выполню и доложу.';renderCrewPanel()};actions.appendChild(button)}
- const talk=document.createElement('button');talk.textContent='Поговорить';talk.style.cssText='padding:12px;background:#8a6537;color:white;border:0;border-radius:7px';talk.onclick=()=>{document.querySelector('#crew-dialogue').textContent=c===companions[0]?'Коля: Я тут вообще-то просто мимо проходил!':c===companions[1]?'Андрей: Если что, я ничего не трогал!':'Лера: Сейчас разберёмся. Наверное.'};actions.appendChild(talk);renderCrewPanel();
+ const talk=document.createElement('button');talk.textContent='Поговорить';talk.style.cssText='padding:12px;background:#8a6537;color:white;border:0;border-radius:7px';talk.onclick=()=>{const lines=c===companions[0]?['Я не виноват! Я просто рядом стоял, а химия сама начала!','Манчуку доложите: я работаю. Ну… морально.','Если смола застынет, запишите меня в штат как памятник.']:c===companions[1]?['Коля Манчук опять назначил меня ответственным. Я требую доплату за драму.','По химии всё ясно. По решениям директора — отдельная диссертация.','Сначала анализ, потом выводы. А потом уже ищем, кто опять всё перепутал.']:['Коля Манчук, ваш директорский план опять состоит из слова «разберёмся»?','КФ, ФФ, формалин — всё понятно. Непонятно только, кто сегодня думает.','Я бы объяснила реакцию, но боюсь, директор опять спросит, можно ли её уговорить.'];document.querySelector('#crew-dialogue').textContent=lines[Math.floor(Math.random()*lines.length)];audio.speak(c===companions[0]?'Коля Пробирка':c===companions[1]?'Андрей Смола':'Лера Формальдегид',document.querySelector('#crew-dialogue').textContent)};actions.appendChild(talk);renderCrewPanel();
 }
 document.querySelector('#crew-close').addEventListener('click',()=>{crewPanel.style.display='none';activeCrew=null});
 crewPanel.addEventListener('pointerdown',e=>e.stopPropagation());crewPanel.addEventListener('click',e=>e.stopPropagation());
@@ -348,11 +348,11 @@ function updateAmbientDialogue(){
  if(ambientCaptionUntil&&now>ambientCaptionUntil){ambientCaption.style.display='none';ambientCaptionUntil=0}
  if(!workshopActive)return;
  if(!nextAmbientLineAt)nextAmbientLineAt=now+9000+Math.random()*7000;
- if(pendingAmbientReply&&now>=pendingAmbientReply.at){const reply=pendingAmbientReply;pendingAmbientReply=null;showAmbientLine(ambientLines[reply.speaker],reply.line);nextAmbientLineAt=now+22000+Math.random()*15000;return}
+ if(pendingAmbientReply&&now>=pendingAmbientReply.at){const reply=pendingAmbientReply;pendingAmbientReply=null;showAmbientLine(ambientLines[reply.speaker],reply.line);nextAmbientLineAt=now+15000+Math.random()*9000;return}
  if(now>=nextAmbientLineAt){
-  if(Math.random()<.58){const exchange=banter[Math.floor(Math.random()*banter.length)];showAmbientLine(ambientLines[exchange[0]],exchange[1]);pendingAmbientReply={speaker:exchange[2],line:exchange[3],at:now+7600+Math.random()*1200}}
+  if(Math.random()<.58){const exchange=banter[Math.floor(Math.random()*banter.length)];showAmbientLine(ambientLines[exchange[0]],exchange[1]);pendingAmbientReply={speaker:exchange[2],line:exchange[3],at:now+5200+Math.random()*1800}}
   else{let entry=ambientLines[Math.floor(Math.random()*ambientLines.length)];let line=entry.lines[Math.floor(Math.random()*entry.lines.length)];for(let tries=0;line===lastAmbientLine&&tries<5;tries++)line=entry.lines[Math.floor(Math.random()*entry.lines.length)];lastAmbientLine=line;showAmbientLine(entry,line)}
-  nextAmbientLineAt=now+21000+Math.random()*18000
+  nextAmbientLineAt=now+14500+Math.random()*10500
  }
 }
 const mainMenu=document.querySelector('#main-menu');
