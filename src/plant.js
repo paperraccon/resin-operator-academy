@@ -278,27 +278,75 @@ export function createPlant(scene, THREE, M, helpers) {
   // Clearly marked pedestrian crossing between the southern service areas.
   for(let x=-8;x<=8;x+=2)box(scene,'pedestrian crossing stripe',[.9,.025,3.2],[x,.105,12],pale,false);
 
-  // Perimeter fence and gates around the training campus.
-  for(let x=-82;x<=82;x+=4){
-    for(const z of [-64,64]){
-      box(scene,'perimeter fence post',[.14,2.4,.14],[x,1.2,z],dark,false);
-    }
-    if(Math.abs(x)>8){
-      box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,1.95,-64],steel,false);
-      box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,.65,-64],steel,false);
-      box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,1.95,64],steel,false);
-      box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,.65,64],steel,false);
+  // Approximate 6-hectare training campus envelope: 240 x 250 m.
+  // This is a visual masterplan, not a surveyed cadastral boundary.
+  // Extend the main access road from the existing process campus to the new gate.
+  box(scene,'main entrance access road',[12,.08,62],[0,.045,94],asphalt,false);
+  box(scene,'north perimeter service road',[220,.08,8],[0,.045,113],asphalt,false);
+  box(scene,'west perimeter service road',[8,.08,218],[-112,.045,0],asphalt,false);
+  box(scene,'east perimeter service road',[8,.08,218],[112,.045,0],asphalt,false);
+  box(scene,'south perimeter service road',[220,.08,8],[0,.045,-113],asphalt,false);
+  for(let z=66;z<=122;z+=8)box(scene,'entrance road centre marking',[.18,.012,3],[0,.095,z],pale,false);
+
+  // Security checkpoint and controlled vehicle entry.
+  slab(-17,105,15,12);
+  box(scene,'security checkpoint building',[10,3.4,7],[-17,1.9,105],pale);
+  box(scene,'security checkpoint roof',[10.6,.28,7.6],[-17,3.75,105],dark);
+  for(const x of [-20,-14])box(scene,'security checkpoint window',[2,1.25,.08],[x,2.35,101.45],glass,false);
+  sign('КПП / ОХРАНА',-17,100.8,4.7);
+  for(const x of [-8,8]){
+    box(scene,'main gate pier',[.8,3.4,.8],[x,1.7,125],steel);
+    box(scene,'main gate lamp',[.28,.28,.28],[x,3.5,125],yellow);
+  }
+  sign('RESIN OPERATOR ACADEMY',0,124.1,4.3);
+  box(scene,'vehicle barrier post',[.32,1.4,.32],[-6,.7,116],yellow);
+  box(scene,'vehicle barrier arm',[.16,.16,10],[0,1.35,116],yellow);
+  // Visitor and staff parking, separated from tanker circulation.
+  slab(34,94,44,28);
+  box(scene,'staff parking asphalt',[42,.08,25],[34,.045,94],asphalt,false);
+  for(let x=14;x<=54;x+=4){
+    box(scene,'parking bay marking',[.09,.018,10],[x,.095,94],pale,false);
+  }
+  for(const x of [18,26,34,42,50]){
+    box(scene,'parked staff vehicle body',[1.8,.72,3.8],[x,.62,93],blue);
+    box(scene,'parked staff vehicle roof',[1.45,.55,1.9],[x,.98,93.1],pale);
+    for(const dx of [-.72,.72])for(const z of [91.7,94.3]){
+      cyl(scene,'parked vehicle wheel',.28,.28,.18,[x+dx,.34,z],dark,12,[Math.PI/2,0,0]);
     }
   }
-  for(let z=-60;z<=60;z+=4)for(const x of [-82,82]){
+  sign('ПАРКОВКА ПЕРСОНАЛА',34,79.8,4.4);
+  // Truck staging bays before the gate; kept outside the production roads.
+  slab(-53,94,42,28);
+  box(scene,'truck staging asphalt',[40,.08,26],[-53,.045,94],asphalt,false);
+  for(const x of [-66,-53,-40]){
+    box(scene,'truck staging lane marking',[.12,.02,20],[x,.1,94],yellow,false);
+    box(scene,'staged truck chassis',[2.4,.5,8],[x,.65,94],dark);
+    cyl(scene,'staged road tanker',.92,.92,6.6,[x,1.75,94],steel,24,[Math.PI/2,0,0]);
+    box(scene,'staged truck cab',[2.5,2.2,2.4],[x,1.45,99.2],blue);
+  }
+  sign('ОЖИДАНИЕ АВТОТРАНСПОРТА',-53,78.8,4.4);
+  // Emergency assembly point and marked pedestrian connection to the gate.
+  slab(-88,94,22,18);
+  box(scene,'emergency assembly surface',[20,.06,16],[-88,.04,94],green,false);
+  for(let x=-96;x<=-80;x+=4)box(scene,'assembly point marking',[.12,.025,12],[x,.09,94],pale,false);
+  sign('СБОР ПЕРСОНАЛА',-88,83.8,3.9);
+
+  // Outer security fence around the approximate 240 x 250 m campus.
+  for(let x=-120;x<=120;x+=4){
+    for(const z of [-125,125]){
+      if(z===125 && Math.abs(x)<=10)continue;
+      box(scene,'perimeter fence post',[.14,2.4,.14],[x,1.2,z],dark,false);
+    }
+    if(Math.abs(x)>10){
+      for(const z of [-125,125]){
+        box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,1.95,z],steel,false);
+        box(scene,'perimeter fence rail',[3.9,.09,.08],[x+2,.65,z],steel,false);
+      }
+    }
+  }
+  for(let z=-121;z<=121;z+=4)for(const x of [-120,120]){
     box(scene,'perimeter fence post',[.14,2.4,.14],[x,1.2,z],dark,false);
     box(scene,'perimeter fence rail',[.08,.09,3.9],[x,1.95,z+2],steel,false);
     box(scene,'perimeter fence rail',[.08,.09,3.9],[x,.65,z+2],steel,false);
   }
-  // Gate piers and a marked vehicle entrance.
-  for(const x of [-7,7]){
-    box(scene,'gate pier',[.7,3.2,.7],[x,1.6,64],steel);
-    box(scene,'gate lamp',[.25,.25,.25],[x,3.35,64],yellow);
-  }
-  sign('RESIN OPERATOR ACADEMY',0,63.4,4.1);
 }
