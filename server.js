@@ -15,7 +15,7 @@ if (!existsSync(dataDir)) {
 const dbPath = path.join(dataDir, 'academy.sqlite');
 const db = new DatabaseSync(dbPath);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at); CREATE TABLE IF NOT EXISTS user_progress (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, progress_json TEXT NOT NULL, updated_at INTEGER NOT NULL);');
+db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at); CREATE TABLE IF NOT EXISTS user_progress (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, progress_json TEXT NOT NULL, updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS friend_invites (id TEXT PRIMARY KEY, host_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, guest_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, room_id TEXT NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS friend_invites_guest ON friend_invites(guest_id,status,expires_at); CREATE INDEX IF NOT EXISTS friend_invites_host ON friend_invites(host_id,status,expires_at);');
 
 const COOKIE = 'roa_session', SESSION_DAYS = 30;
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2','.wasm':'application/wasm'};
@@ -27,6 +27,12 @@ const progressGet = db.prepare('SELECT progress_json, updated_at FROM user_progr
 const progressSave = db.prepare('INSERT INTO user_progress(user_id,progress_json,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET progress_json=excluded.progress_json,updated_at=excluded.updated_at');
 const progressDelete = db.prepare('DELETE FROM user_progress WHERE user_id=?');
 const failedLogins = new Map();
+const onlinePresence = new Map();
+const inviteCreate = db.prepare('INSERT INTO friend_invites(id,host_id,guest_id,room_id,status,created_at,expires_at) VALUES(?,?,?,?,?,?,?)');
+const inviteById = db.prepare('SELECT * FROM friend_invites WHERE id=?');
+const inviteRespond = db.prepare('UPDATE friend_invites SET status=? WHERE id=? AND guest_id=? AND status=\'pending\' AND expires_at>?');
+const inviteList = db.prepare('SELECT i.id,i.host_id,i.guest_id,i.room_id,i.status,i.created_at,i.expires_at,h.first_name AS host_first,h.last_name AS host_last,g.first_name AS guest_first,g.last_name AS guest_last FROM friend_invites i JOIN users h ON h.id=i.host_id JOIN users g ON g.id=i.guest_id WHERE (i.guest_id=? OR i.host_id=?) AND i.expires_at>? ORDER BY i.created_at DESC LIMIT 30');
+const userById = db.prepare('SELECT id,first_name,last_name FROM users WHERE id=?');
 
 function normalizeName(value) { return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' '); }
 function validName(value) { return value.length >= 1 && value.length <= 40 && /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u.test(value); }
@@ -43,6 +49,46 @@ function sameOrigin(req) { const origin=req.headers.origin;if(!origin)return tru
 function loginAllowed(ip,key) { const e=failedLogins.get(ip+':'+key);if(!e||Date.now()-e.start>900000){failedLogins.set(ip+':'+key,{start:Date.now(),count:0});return true}return e.count<8; }
 function recordFailure(ip,key) { const id=ip+':'+key,e=failedLogins.get(id)||{start:Date.now(),count:0};e.count++;failedLogins.set(id,e); }
 async function handleApi(req,res,url) {
+  const profile=getProfile(req);
+  if(url.pathname.startsWith('/api/')&&!['/api/me','/api/register','/api/login','/api/logout'].includes(url.pathname)&&!profile)return json(res,401,{error:'Сначала войди в профиль.'});
+  if(req.method==='GET'&&url.pathname==='/api/players'){
+    const players=db.prepare('SELECT id,first_name,last_name FROM users WHERE id<>? ORDER BY first_name,last_name').all(profile.id);
+    const now=Date.now();for(const [id,last] of onlinePresence)if(now-last>45000)onlinePresence.delete(id);
+    return json(res,200,{players:players.map(p=>({id:p.id,fullName:p.first_name+' '+p.last_name,online:now-(onlinePresence.get(p.id)||0)<45000}))});
+  }
+  if(url.pathname==='/api/presence'&&req.method==='POST'){
+    if(!sameOrigin(req))return json(res,403,{error:'Недопустимый источник запроса.'});
+    onlinePresence.set(profile.id,Date.now());return json(res,200,{ok:true});
+  }
+  if(url.pathname==='/api/invitations'&&req.method==='GET'){
+    const now=Date.now();db.prepare("UPDATE friend_invites SET status='expired' WHERE status='pending' AND expires_at<=?").run(now);
+    const rows=inviteList.all(profile.id,profile.id,now);
+    return json(res,200,{invitations:rows.map(i=>({id:i.id,hostId:i.host_id,guestId:i.guest_id,roomId:i.room_id,status:i.status,createdAt:i.created_at,expiresAt:i.expires_at,hostName:i.host_first+' '+i.host_last,guestName:i.guest_first+' '+i.guest_last,incoming:i.guest_id===profile.id}))});
+  }
+  if(url.pathname==='/api/invitations'&&req.method==='POST'){
+    if(!sameOrigin(req))return json(res,403,{error:'Недопустимый источник запроса.'});
+    let body;try{body=await readBody(req)}catch(e){return json(res,400,{error:e.message})}
+    const guestId=String(body.guestId||''),roomId=String(body.roomId||'');
+    const room=friendRooms.get(roomId);
+    if(!guestId||guestId===profile.id||!userById.get(guestId))return json(res,400,{error:'Не удалось найти выбранного игрока.'});
+    if(!room||room.hostId!==profile.id)return json(res,409,{error:'Сессия приглашения уже завершилась. Открой приглашения ещё раз.'});
+    if(room.players.size>=6)return json(res,409,{error:'В цехе уже 6 игроков.'});
+    const now=Date.now();db.prepare("UPDATE friend_invites SET status='expired' WHERE status='pending' AND expires_at<=?").run(now);
+    const existing=db.prepare("SELECT id FROM friend_invites WHERE host_id=? AND guest_id=? AND room_id=? AND status='pending' AND expires_at>?").get(profile.id,guestId,roomId,now);
+    if(existing)return json(res,200,{ok:true,id:existing.id,alreadyPending:true});
+    const id=randomUUID();inviteCreate.run(id,profile.id,guestId,roomId,'pending',now,now+90000);
+    return json(res,201,{ok:true,id,expiresAt:now+90000});
+  }
+  const inviteAction=url.pathname.match(/^\\/api\\/invitations\\/([0-9a-f-]+)\\/(accept|decline)$/i);
+  if(inviteAction&&req.method==='POST'){
+    if(!sameOrigin(req))return json(res,403,{error:'Недопустимый источник запроса.'});
+    const invite=inviteById.get(inviteAction[1]);
+    if(!invite||invite.guest_id!==profile.id||invite.status!=='pending'||invite.expires_at<=Date.now())return json(res,404,{error:'Приглашение уже недействительно.'});
+    const action=inviteAction[2].toLowerCase();
+    if(action==='accept'&&!friendRooms.has(invite.room_id))return json(res,410,{error:'Хозяин уже вышел из цеха.'});
+    inviteRespond.run(action==='accept'?'accepted':'declined',invite.id,profile.id,Date.now());
+    return json(res,200,{ok:true,roomId:invite.room_id,status:action==='accept'?'accepted':'declined'});
+  }
   if(req.method==='GET'&&url.pathname==='/api/me')return json(res,200,{profile:getProfile(req)});
   if(url.pathname==='/api/progress'){
     const profile=getProfile(req);if(!profile)return json(res,401,{error:'Сначала войди в профиль.'});
@@ -91,14 +137,33 @@ const server=http.createServer(async(req,res)=>{
 });
 
 const PRIVATE_ROOM_CODE='CHEMIA01',roomPassword=process.env.ONLINE_ROOM_PASSWORD;
+const friendRooms=new Map();
 if(!roomPassword)throw new Error('ONLINE_ROOM_PASSWORD must be configured on the server.');
 const PRIVATE_ROOM_PASSWORD=Buffer.from(roomPassword,'utf8');
 const rooms=new Map([[PRIVATE_ROOM_CODE,{players:new Map(),persistent:true}]]),wss=new WebSocketServer({noServer:true,maxPayload:8192});
 function send(client,data){if(client.readyState===WebSocket.OPEN)client.send(JSON.stringify(data))}
 function broadcastRoomCount(room){const count=room.players.size;for(const peer of room.players.values())send(peer,{type:'room-count',count,capacity:6})}
-function detach(client){if(!client.room)return;const room=rooms.get(client.room);if(room){room.players.delete(client.id);for(const peer of room.players.values())send(peer,{type:'peer-left',id:client.id});broadcastRoomCount(room);if(!room.players.size&&!room.persistent)rooms.delete(client.room)}client.room=null}
+function detach(client){if(!client.room)return;const code=client.room,room=rooms.get(code);if(room){room.players.delete(client.id);for(const peer of room.players.values())send(peer,{type:'peer-left',id:client.id});broadcastRoomCount(room);if(friendRooms.has(code)&&client.profile?.id===room.hostId){db.prepare("UPDATE friend_invites SET status='cancelled' WHERE room_id=? AND status IN ('pending','accepted')").run(code);friendRooms.delete(code);rooms.delete(code);for(const peer of room.players.values()){send(peer,{type:'error',message:'Хозяин завершил совместную сессию.'});peer.close()}}else if(!room.players.size&&!room.persistent){rooms.delete(code);friendRooms.delete(code)}}client.room=null}
 function handleMessage(client,raw){
   let data;try{data=JSON.parse(raw.toString())}catch{return}if(!data||typeof data.type!=='string')return;
+  if(data.type==='create-friend-room'){
+    if(client.room)return;
+    if([...friendRooms.values()].some(room=>room.hostId===client.profile.id)){send(client,{type:'error',message:'У тебя уже открыта сессия приглашений.'});return}
+    const code=randomUUID(),room={players:new Map(),persistent:false,hostId:client.profile.id};rooms.set(code,room);friendRooms.set(code,room);
+    client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;room.players.set(client.id,client);
+    send(client,{type:'room-created',id:client.id,room:code,peers:[],count:1,capacity:6});broadcastRoomCount(room);return;
+  }
+  if(data.type==='join-friend-room'){
+    if(client.room)return;
+    const invitationId=String(data.invitationId||''),invite=inviteById.get(invitationId);
+    if(!invite||invite.guest_id!==client.profile.id||invite.status!=='accepted'||invite.expires_at<=Date.now()){send(client,{type:'error',message:'Приглашение недействительно или уже использовано.'});return}
+    const room=friendRooms.get(invite.room_id);
+    if(!room||room.players.size>=6){send(client,{type:'error',message:'Хозяин вышел из цеха или в нём нет свободных мест.'});return}
+    const code=invite.room_id;client.id=randomUUID();client.name=client.profile.fullName;client.room=code;client.lastStateAt=0;
+    const peers=[...room.players.values()].map(peer=>({id:peer.id,name:peer.name}));room.players.set(client.id,client);
+    send(client,{type:'room-joined',id:client.id,room:code,peers,count:room.players.size,capacity:6});
+    for(const peer of room.players.values())if(peer.id!==client.id)send(peer,{type:'peer-joined',id:client.id,name:client.name});broadcastRoomCount(room);return;
+  }
   if(data.type==='create'||data.type==='join'||data.type==='join-global'){
     if(client.room)return;
     if(data.type!=='join-global'){send(client,{type:'error',message:'Доступна только приватная онлайн-комната.'});return}
