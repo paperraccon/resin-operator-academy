@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, statSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, createHash, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -7,9 +7,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { WebSocketServer, WebSocket } from 'ws';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
-const dataDir = process.env.DATA_DIR || '/data';
+const dataDir = process.env.DATA_DIR || (process.env.NODE_ENV === 'production' ? '/data' : path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'));
+if (!existsSync(dataDir)) {
+  if (process.env.NODE_ENV === 'production') throw new Error('Persistent /data volume is required for account storage.');
+  mkdirSync(dataDir, { recursive: true });
+}
 const dbPath = path.join(dataDir, 'academy.sqlite');
-if (!existsSync(dataDir) && process.env.NODE_ENV === 'production') throw new Error('Persistent /data volume is required for account storage.');
 const db = new DatabaseSync(dbPath);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);');
