@@ -53,6 +53,10 @@ function recordFailure(ip,key) { const id=ip+':'+key,e=failedLogins.get(id)||{st
 async function handleApi(req,res,url) {
   const profile=getProfile(req);
   if(url.pathname.startsWith('/api/')&&!['/api/me','/api/register','/api/login','/api/logout'].includes(url.pathname)&&!profile)return json(res,401,{error:'Сначала войди в профиль.'});
+  if(req.method==='GET'&&url.pathname==='/api/online-count'){
+    const now=Date.now();for(const [id,last] of onlinePresence)if(now-last>45000)onlinePresence.delete(id);
+    return json(res,200,{count:onlinePresence.size});
+  }
   if(req.method==='GET'&&url.pathname==='/api/players'){
     const players=db.prepare('SELECT id,first_name,last_name FROM users WHERE id<>? ORDER BY first_name,last_name').all(profile.id);
     const now=Date.now();for(const [id,last] of onlinePresence)if(now-last>45000)onlinePresence.delete(id);
