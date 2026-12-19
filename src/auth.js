@@ -76,10 +76,21 @@ export function initAuthGate({ onAuthenticated = () => {}, onBeforeLogout = () =
     finally { busy = false; $('auth-submit').disabled = false; }
   });
   $('profile-logout').addEventListener('click', async () => {
-    try { await onBeforeLogout(); await request('/logout', {}); } catch {}
-    profile = null; chip.style.display = 'none'; gate.style.display = 'grid';
-    document.querySelector('#app').style.visibility = 'hidden';
-    $('auth-login-first').value = ''; $('auth-login-last').value = ''; setMode('login');
+    const button = $('profile-logout');
+    button.disabled = true;
+    try {
+      const saved = await onBeforeLogout();
+      if (saved === false) throw new Error('Не удалось сохранить прогресс. Выход отменён — проверь подключение и повтори.');
+      await request('/logout', {});
+      profile = null; chip.style.display = 'none'; gate.style.display = 'grid';
+      document.querySelector('#app').style.visibility = 'hidden';
+      $('auth-login-first').value = ''; $('auth-login-last').value = ''; setMode('login');
+    } catch (error) {
+      const name = $('profile-full-name');
+      name.textContent = error.message || 'Не удалось выйти. Попробуй ещё раз.';
+    } finally {
+      button.disabled = false;
+    }
   });
   request('/me').then(async data => {
     if (data.profile) await authenticated(data.profile);
