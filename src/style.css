@@ -72,3 +72,19 @@ button.menu-card{cursor:pointer}.menu-card.active{border-color:#d5a45e;backgroun
 #touch-descend{bottom:max(112px,calc(env(safe-area-inset-bottom) + 112px))}
 #touch-jump{bottom:max(174px,calc(env(safe-area-inset-bottom) + 174px))}
 #touch-flight:active,#touch-descend:active{background:#d6a35f;color:#172128}
+
+/* District-only world ground and quick teleport menu */
+.teleport-menu{position:fixed;z-index:90;inset:0;display:grid;place-items:center;padding:18px;background:rgba(4,10,14,.72);backdrop-filter:blur(8px)}
+.teleport-card{width:min(440px,100%);padding:26px;border-top:2px solid #d6a35f}
+.teleport-card h2{font-size:30px;margin:12px 0 6px}
+.teleport-card p{color:#aab8bc;font-size:12px;margin:0 0 20px}
+#teleport-factory{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px;background:#1a2a31;border:1px solid #d6a35f;color:#f0eee7;text-align:left;cursor:pointer}
+#teleport-factory b{display:block;font:700 12px 'IBM Plex Mono';letter-spacing:.7px;color:#e8bd7d}
+#teleport-factory small{display:block;margin-top:7px;color:#aab8bc;font-size:11px}
+#teleport-factory strong{font-size:22px;color:#e8bd7d}
+#teleport-factory:hover{background:#263a42}
+.teleport-close{display:block;margin:14px auto 0;padding:10px 16px;border:1px solid #586970;background:transparent;color:#aebdc0;font:10px 'IBM Plex Mono';cursor:pointer}
+#touch-teleport{position:absolute;right:max(22px,env(safe-area-inset-right));top:max(136px,calc(env(safe-area-inset-top) + 126px));pointer-events:auto;touch-action:manipulation;border:1px solid #d5a45e;background:#17252be8;color:#f0c27d;padding:11px 13px;font:700 8px 'IBM Plex Mono';letter-spacing:.7px;border-radius:3px}
+#touch-teleport:active{background:#d6a35f;color:#172128}
+@media(min-width:701px){#touch-teleport{display:none}}
+@media(max-width:520px){.teleport-card{padding:21px}.teleport-card h2{font-size:26px}}
