@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { createReadStream, existsSync, statSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
+import { createReadStream, existsSync, statSync, mkdirSync, writeFileSync, readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, createHash, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -17,6 +17,7 @@ if (!existsSync(dataDir)) {
 const cityMapPath = path.join(dataDir, 'mogilev-city.geojson');
 const exportBoundaryPath = path.join(dataDir, 'mogilev-export-boundary.geojson');
 const districtBoundaryPath = path.join(dataDir, 'oktyabrsky-boundary.geojson');
+const districtMapPath = path.join(dataDir, 'oktyabrsky-city.geojson');
 
 async function ensureOktyabrskyBoundary() {
   if (existsSync(districtBoundaryPath) && statSync(districtBoundaryPath).size > 1000) return;
@@ -67,9 +68,75 @@ async function ensureOktyabrskyBoundary() {
   console.log('Oktyabrsky district boundary ready:', relation.id, geometry.type);
 }
 
+async function ensureDistrictCityMap() {
+  if (existsSync(districtMapPath) && statSync(districtMapPath).size > 1000000) return;
+  if (!existsSync(cityMapPath) || !existsSync(districtBoundaryPath)) throw new Error('Исходная карта или граница района ещё не готовы.');
+  const source = JSON.parse(readFileSync(cityMapPath, 'utf8'));
+  const boundaryFeature = JSON.parse(readFileSync(districtBoundaryPath, 'utf8'));
+  const geometry = boundaryFeature.geometry;
+  if (!geometry || !['Polygon', 'MultiPolygon'].includes(geometry.type)) throw new Error('Некорректная геометрия границы района.');
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+  const rings = polygons.flatMap(polygon => polygon);
+  const pointInRing = (point, ring) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i], b = ring[j];
+      if (((a[1] > point[1]) !== (b[1] > point[1])) &&
+          point[0] < (b[0] - a[0]) * (point[1] - a[1]) / ((b[1] - a[1]) || 1e-20) + a[0]) inside = !inside;
+    }
+    return inside;
+  };
+  const inside = point => polygons.some(polygon => polygon.length && pointInRing(point, polygon[0]) &&
+    !polygon.slice(1).some(hole => pointInRing(point, hole)));
+  const intersects = (a, b, c, d) => {
+    const rx=b[0]-a[0], ry=b[1]-a[1], sx=d[0]-c[0], sy=d[1]-c[1];
+    const denom=rx*sy-ry*sx;
+    if (Math.abs(denom)<1e-14) return false;
+    const qx=c[0]-a[0], qy=c[1]-a[1];
+    const t=(qx*sy-qy*sx)/denom, u=(qx*ry-qy*rx)/denom;
+    return t>=0 && t<=1 && u>=0 && u<=1;
+  };
+  const lineTouches = line => {
+    if (!Array.isArray(line) || line.length < 2) return false;
+    for (let i=1;i<line.length;i++) {
+      const a=line[i-1], b=line[i];
+      if (inside(a) || inside(b)) return true;
+      for (const ring of rings) for (let j=1;j<ring.length;j++) if (intersects(a,b,ring[j-1],ring[j])) return true;
+    }
+    return false;
+  };
+  const polygonTouches = polygon => {
+    const outer=polygon?.[0];
+    if (!Array.isArray(outer) || outer.length<4) return false;
+    const centroid=outer.reduce((sum,p)=>[sum[0]+p[0],sum[1]+p[1]],[0,0]).map(v=>v/outer.length);
+    if (inside(centroid) || outer.some(inside)) return true;
+    return outer.some((point,i)=>lineTouches([point,outer[(i+1)%outer.length]]));
+  };
+  const kept = source.features.filter(feature => {
+    const tags=feature?.properties||{}, g=feature?.geometry;
+    if (!g) return false;
+    if (tags.highway) {
+      if (g.type==='LineString') return lineTouches(g.coordinates);
+      if (g.type==='MultiLineString') return g.coordinates.some(lineTouches);
+      return false;
+    }
+    if (!tags.building || tags.building==='no') return false;
+    if (g.type==='Polygon') return polygonTouches(g.coordinates);
+    if (g.type==='MultiPolygon') return g.coordinates.some(polygonTouches);
+    return false;
+  });
+  if (kept.length < 1000) throw new Error('После обрезки осталось слишком мало объектов: ' + kept.length);
+  const output = JSON.stringify({ type: 'FeatureCollection', features: kept });
+  const tempPath = districtMapPath + '.tmp';
+  writeFileSync(tempPath, output);
+  renameSync(tempPath, districtMapPath);
+  console.log('Oktyabrsky district map filtered:', kept.length, 'of', source.features.length, 'OSM features');
+}
+
 async function ensureCityMap() {
   if (existsSync(cityMapPath) && statSync(cityMapPath).size > 1000000) {
     await ensureOktyabrskyBoundary();
+    await ensureDistrictCityMap();
     return;
   }
   const archiveUrl = 'https://raw.githubusercontent.com/paperraccon/resin-operator-academy/main/assets/maps/mogilev/Mogilev_Oktyabrsky_geojson_uid_8c14bcd3-8793-4093-b7a3-93ee13f19162.zip';
@@ -115,7 +182,8 @@ async function ensureCityMap() {
   renameSync(tempPath, cityMapPath);
   if (boundaryData) writeFileSync(exportBoundaryPath, boundaryData);
   await ensureOktyabrskyBoundary();
-  console.log('Mogilev OSM map ready:', parsed.features.length, 'features,', mapData.length, 'bytes');
+  await ensureDistrictCityMap();
+  console.log('Mogilev OSM map ready:', parsed.features.length, 'source features,', mapData.length, 'bytes');
 }
 
 const dbPath = path.join(dataDir, 'academy.sqlite');
@@ -242,9 +310,9 @@ const server=http.createServer(async(req,res)=>{
   let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400).end('Bad request');return}
   if(url.pathname.startsWith('/api/'))return handleApi(req,res,url).catch(error=>{console.error('API request failed:',error);if(!res.headersSent)json(res,500,{error:'Внутренняя ошибка сервера.'});else res.destroy();});
   if (req.method === 'GET' && url.pathname === '/maps/mogilev-city.geojson') {
-    if (!existsSync(cityMapPath)) return json(res, 503, { error: 'Городская карта ещё загружается или недоступна.' });
+    if (!existsSync(districtMapPath)) return json(res, 503, { error: 'Карта Октябрьского района ещё готовится.' });
     res.writeHead(200, { 'Content-Type': 'application/geo+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
-    createReadStream(cityMapPath).pipe(res);
+    createReadStream(districtMapPath).pipe(res);
     return;
   }
   if (req.method === 'GET' && url.pathname === '/maps/oktyabrsky-boundary.geojson') {
