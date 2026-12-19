@@ -24,7 +24,34 @@ export function createAudioSystem(){
  function footstep(running=false){if(!ctx||ctx.state!=='running')return;const t=ctx.currentTime;const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=noiseBuffer;filter.type='lowpass';filter.frequency.value=running?420:300;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(running?.22:.16,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.16);src.connect(filter);filter.connect(g);g.connect(effectsBus);src.start(t);src.stop(t+.17);tone(running?92:72,.1,running?.12:.09,'sine',effectsBus,35)}
  function startHum(kind){
   activeHum=kind;unlock().then(()=>{if(activeHum!==kind||!ctx||ctx.state!=='running')return;stopGroup(kind==='menu'?menuNodes:plantNodes);const group=kind==='menu'?menuNodes:plantNodes;
-   if(kind==='menu'){const o=ctx.createOscillator(),g=ctx.createGain(),filter=ctx.createBiquadFilter();o.type='sine';o.frequency.value=82;filter.type='lowpass';filter.frequency.value=160;g.gain.value=.028;o.connect(filter);filter.connect(g);g.connect(musicBus);o.start();group.push(o);group.push(g)}
+   if(kind==='menu'){
+    // Original chill electronic menu theme: warm pads, soft kick, rim/snare and muted plucks.
+    const bpm=92,beat=60/bpm,bars=8,duration=bars*4*beat,sr=ctx.sampleRate;
+    const buffer=ctx.createBuffer(2,Math.ceil(duration*sr),sr);
+    const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+    const chords=[[130.81,164.81,196,246.94],[110,130.81,164.81,196],[87.31,110,130.81,164.81],[98,123.47,146.83,196]];
+    const melody=[523.25,587.33,659.25,783.99,659.25,587.33,523.25,493.88,440,523.25,587.33,659.25,587.33,523.25,493.88,440];
+    function addNote(freq,start,len,vol,wave='sine',pan=0){
+     const from=Math.max(0,Math.floor(start*sr)),to=Math.min(left.length,Math.floor((start+len)*sr));
+     for(let i=from;i<to;i++){const t=(i-from)/sr,progress=t/len,env=Math.min(1,t/.035)*Math.min(1,(len-t)/.12)*Math.exp(-progress*1.1);let sample;
+      if(wave==='pluck')sample=(Math.sin(2*Math.PI*freq*t)+.22*Math.sin(4*Math.PI*freq*t))*Math.exp(-t*5);
+      else sample=Math.sin(2*Math.PI*freq*t)+.18*Math.sin(2*Math.PI*freq*2*t);
+      const v=sample*vol*env;left[i]+=v*(pan<0?1:1-pan*.45);right[i]+=v*(pan>0?1:1+pan*.45);
+     }
+    }
+    for(let bar=0;bar<bars;bar++){
+     const chord=chords[bar%4],start=bar*4*beat;
+     for(const note of chord)addNote(note,start,4*beat,.035,'pad',(note%2?-.18:.18));
+     for(let step=0;step<8;step++){const note=melody[(bar*2+step)%melody.length];addNote(note,start+step*.5*beat,.34,.052,'pluck',step%2?-.28:.28)}
+     for(let b=0;b<4;b++){
+      const t=start+b*beat;
+      if(b===0||b===2){for(let i=0;i<Math.floor(.16*sr);i++){const idx=Math.floor(t*sr)+i;if(idx<left.length){const x=i/sr,v=Math.sin(2*Math.PI*(90-45*x/.16)*x)*Math.exp(-x*24)*.22;left[idx]+=v;right[idx]+=v}}}
+      if(b===1||b===3){for(let i=0;i<Math.floor(.09*sr);i++){const idx=Math.floor(t*sr)+i;if(idx<left.length){const v=(Math.random()*2-1)*Math.exp(-i/sr*34)*.035;left[idx]+=v;right[idx]+=v}}}
+     }
+     for(let h=0;h<8;h++){const t=start+h*.5*beat;for(let i=0;i<Math.floor(.025*sr);i++){const idx=Math.floor(t*sr)+i;if(idx<left.length){const v=(Math.random()*2-1)*Math.exp(-i/sr*115)*.012;left[idx]+=v;right[idx]+=v}}}
+    }
+    const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;source.loop=true;gain.gain.value=.72;source.connect(gain);gain.connect(musicBus);source.start();group.push(source,gain);
+   }
    else{const motor=ctx.createOscillator(),motorGain=ctx.createGain(),harm=ctx.createOscillator(),harmGain=ctx.createGain();motor.type='sawtooth';motor.frequency.value=49.8;motorGain.gain.value=.012;harm.type='sine';harm.frequency.value=99.6;harmGain.gain.value=.009;const fan=noise(musicBus,480,.3,.045,0,true);motor.connect(motorGain);motorGain.connect(musicBus);harm.connect(harmGain);harmGain.connect(musicBus);motor.start();harm.start();group.push(motor,motorGain,harm,harmGain,fan.src,fan.amp)}
   })
  }
