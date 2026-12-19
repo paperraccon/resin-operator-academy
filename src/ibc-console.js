@@ -89,7 +89,6 @@ export function createIbcConsole() {
   const tankLevels = new Map(rawMaterials.map(item => [item.id, 0]));
   let completed = 0, score = 0, streak = 0, lives = 3, best = 0, transfer = null;
   let hoseIbc = false, hoseTank = false, open = false, timer = null;
-  try { best = Number(localStorage.getItem('roa-ibc-best') || 0); } catch {}
   $('ic-best').textContent = best || '—';
 
   function fmt(p) {
@@ -179,7 +178,7 @@ export function createIbcConsole() {
       $('ic-message').textContent='✓ Верно. '+ibc.id+' отправлен в '+(selectedTank==='quarantine'?'карантин':item.name)+'.';
       grid.splice(selectedIndex,1);
       const next=queue.shift();if(next)grid.push(next);
-      if(score>best){best=score;try{localStorage.setItem('roa-ibc-best',String(best))}catch{}}
+      if(score>best){best=score;window.dispatchEvent(new Event('roa-progress-change'))}
     }else{
       lives--;streak=0;
       $('ic-message').textContent='✕ Ошибка сортировки. Перепроверь доступные характеристики и марку продукта.';
@@ -212,5 +211,7 @@ export function createIbcConsole() {
   function close(){open=false;root.classList.remove('open');if(timer){clearInterval(timer);timer=null;transfer=null;$('ic-impeller').classList.remove('running');}}
   function isOpen(){return open;}
   newBatch();
-  return {open:openConsole,close,isOpen};
+  function setBestScore(value){best=Math.max(0,Number(value)||0);renderHud();}
+  function getBestScore(){return best;}
+  return {open:openConsole,close,isOpen,setBestScore,getBestScore};
 }
