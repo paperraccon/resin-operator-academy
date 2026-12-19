@@ -68,11 +68,29 @@ export function createAudioSystem(){
  if('speechSynthesis'in window){loadVoices();window.speechSynthesis.addEventListener?.('voiceschanged',loadVoices)}
  function speak(name,line){
   if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window))return false;
-  const now=Date.now();if(now-lastSpeech<6500)return false;lastSpeech=now;
-  try{const u=new SpeechSynthesisUtterance(line);u.lang='ru-RU';u.rate=name.includes('Лера')?1.08:name.includes('Коля')?1.16:.88;u.pitch=name.includes('Лера')?1.34:name.includes('Коля')?1.18:.72;u.volume=settings.muted?0:settings.voices;
-   if(!voiceReady)loadVoices();const ru=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('ru'));
-   const female=name.includes('Лера');const preferred=ru.find(v=>female?/female|жен|milena|alena|irina/i.test(v.name):/male|муж|dmitry|yuri|pavel/i.test(v.name));if(preferred||ru[0])u.voice=preferred||ru[0];
-   window.speechSynthesis.cancel();window.speechSynthesis.speak(u);return true
+  const now=Date.now();if(now-lastSpeech<4200)return false;lastSpeech=now;
+  try{
+   const u=new SpeechSynthesisUtterance(line);
+   const isLera=name.includes('Лера'),isKolya=name.includes('Коля');
+   u.lang='ru-RU';
+   // Three distinct delivery profiles; the exact timbre still depends on Russian voices installed in Windows/browser.
+   u.rate=isLera?1.01:isKolya?1.19:.86;
+   u.pitch=isLera?1.48:isKolya?1.27:.68;
+   u.volume=settings.muted?0:settings.voices;
+   if(!voiceReady)loadVoices();
+   const ru=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('ru'));
+   const female=ru.filter(v=>/female|жен|milena|alena|irina|оксана|дарья|светлана/i.test(v.name));
+   const male=ru.filter(v=>/male|муж|dmitry|yuri|pavel|александр|иван|максим/i.test(v.name));
+   let chosen=null;
+   if(isLera)chosen=female[0]||ru.find(v=>/female|жен/i.test(v.name))||ru[0];
+   else if(isKolya)chosen=male[0]||ru[0];
+   else chosen=male[1]||ru.find(v=>v!==male[0])||male[0]||ru[0];
+   if(chosen)u.voice=chosen;
+   // Punctuation gives the browser natural pauses and sharper comic emphasis.
+   u.text=String(line).replace(/!+/g,'!').replace(/\?+/g,'?').replace(/…/g,'...');
+   window.speechSynthesis.cancel();
+   window.speechSynthesis.speak(u);
+   return true;
   }catch(e){console.warn('Speech unavailable',e);return false}
  }
  function stopSpeech(){if('speechSynthesis'in window)window.speechSynthesis.cancel()}
