@@ -156,6 +156,48 @@ export function createPlant(scene, THREE, M, helpers) {
   }
   sign('ЭЛЕКТРОПОДСТАНЦИЯ',-75,34,4.7);
 
+
+  // Additional north production and utility belt in the site master plan.
+  // These are training-layout representations, not engineering drawings.
+  canopy(-37,-53,24,16,8.5);
+  sign('УЧАСТОК МКФ / МФ СМОЛ',-37,-46,7.2);
+  vessel(-45,-55,'R-MF-01',7,1.05,steel);
+  vessel(-37,-55,'R-MF-02',8,1.05,steel);
+  vessel(-29,-55,'R-MK-01',7,1.05,steel);
+  tank(-45,-48,1.25,3.8,'T-MF01',green);
+  tank(-37,-48,1.25,3.8,'T-MF02',green);
+  tank(-29,-48,1.25,3.8,'T-MK01',green);
+  pump(-44,-61,'P-MF01');
+  pump(-32,-61,'P-MK01');
+
+  canopy(-5,-53,24,16,8.5);
+  sign('УЧАСТОК ПАЕ',-5,-46,7.2);
+  vessel(-13,-55,'R-PAE-01',8,1.15,steel);
+  vessel(-5,-55,'R-PAE-02',8,1.15,steel);
+  vessel(3,-55,'R-PAE-03',7,1.05,steel);
+  tank(-13,-48,1.3,4,'T-PAE01',red);
+  tank(-5,-48,1.3,4,'T-PAE02',red);
+  pump(-10,-61,'P-PAE01');
+
+  canopy(27,-53,24,16,8.5);
+  sign('КОТЕЛЬНАЯ И ВОДОПОДГОТОВКА',27,-46,7.2);
+  box(scene,'boiler house',[8,5.5,6],[23,2.9,-54],green);
+  cyl(scene,'boiler stack',.48,.62,11,[30,5.7,-55],dark,20);
+  for(const x of [19,25,31]){
+    tank(x,-48,1.05,3.6,'W-'+String(x+60),pale);
+  }
+  pump(22,-61,'P-UT01');
+  pump(31,-61,'P-UT02');
+
+  canopy(59,-53,18,16,8.5);
+  sign('ЛАБОРАТОРИЯ И РЕМОНТНАЯ ЗОНА',59,-46,7.2);
+  box(scene,'laboratory building',[7,4.2,5],[55,2.25,-54],pale);
+  box(scene,'maintenance workshop',[7,4.2,5],[64,2.25,-54],green);
+  for(const x of [53,57,61,65])box(scene,'workshop bay door',[1.1,2.6,.08],[x,1.45,-51.45],dark);
+  // Overhead utility headers visually connect the new production belt.
+  pipe(scene,[[-49,7,-44],[-37,7,-44],[-20,7,-44],[-5,7,-44],[12,7,-44],[27,7,-44],[45,7,-44],[59,7,-44]],.12,blue);
+  pipe(scene,[[-49,6.55,-43.5],[-37,6.55,-43.5],[-20,6.55,-43.5],[-5,6.55,-43.5],[12,6.55,-43.5],[27,6.55,-43.5],[45,6.55,-43.5],[59,6.55,-43.5]],.095,orange);
+
   // Perimeter fence and gates around the training campus.
   for(let x=-82;x<=82;x+=4){
     for(const z of [-64,64]){
