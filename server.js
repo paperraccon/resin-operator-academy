@@ -130,7 +130,7 @@ async function handleApi(req,res,url) {
 
 const server=http.createServer(async(req,res)=>{
   let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400).end('Bad request');return}
-  if(url.pathname.startsWith('/api/'))return handleApi(req,res,url);
+  if(url.pathname.startsWith('/api/'))return handleApi(req,res,url).catch(error=>{console.error('API request failed:',error);if(!res.headersSent)json(res,500,{error:'Внутренняя ошибка сервера.'});else res.destroy();});
   let pathname;try{pathname=decodeURIComponent(url.pathname)}catch{res.writeHead(400).end('Bad request');return}
   const requested=path.resolve(root,pathname==='/'?'index.html':'.'+pathname);
   if(!requested.startsWith(root+path.sep)&&requested!==path.join(root,'index.html')){res.writeHead(403).end('Forbidden');return}
